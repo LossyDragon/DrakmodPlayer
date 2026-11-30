@@ -60,18 +60,6 @@ fun rememberDefaultPatternColors(): PatternColors {
     }
 }
 
-private class PatternRenderState(
-    val rowTextsHex: Array<String>,
-    val rowTextsDec: Array<String>,
-    val headers: Array<String>
-)
-
-private fun buildRenderState(pattern: PatternData) = PatternRenderState(
-    rowTextsHex = Array(pattern.numRows) { "%02X".format(it) },
-    rowTextsDec = Array(pattern.numRows) { it.toString() },
-    headers = Array(pattern.numChannels) { (it + 1).toString() },
-)
-
 private typealias TextCache = HashMap<String, TextLayoutResult>
 
 /** Lazily measured per index; recreated with the font size so no string keys are built per frame. */
@@ -100,10 +88,6 @@ fun PatternView(
         userOffset = Offset.Zero
     }
 
-    val renderState = remember(pattern.numRows, pattern.numChannels) {
-        buildRenderState(pattern)
-    }
-
     val density = LocalDensity.current
     val baseRowHeight = with(density) { 14.sp.toPx() }
     val baseColumnGap = with(density) { 6.dp.toPx() }
@@ -128,10 +112,12 @@ fun PatternView(
             fontWeight = FontWeight.Bold
         )
     }
-    val rowLayouts = remember(renderState, fontSize, showRowNumbers) {
+    val rowLayouts = remember(pattern.numRows, fontSize, showRowNumbers) {
         LayoutTable(pattern.numRows)
     }
-    val headerLayouts = remember(renderState, fontSize) { LayoutTable(pattern.numChannels) }
+    val headerLayouts = remember(pattern.numChannels, fontSize) {
+        LayoutTable(pattern.numChannels)
+    }
 
     val channelWidth = remember(fontSize, textMeasurer) {
         textMeasurer.measure("C-3 01 F00", baseStyle).size.width.toFloat() + columnGap
@@ -187,7 +173,7 @@ fun PatternView(
                 val cellX = scaledRowNumWidth + ch * channelWidth + userOffset.x
                 if (cellX + channelWidth < 0 || cellX > size.width) continue
                 val layout = headerLayouts.get(ch) {
-                    textMeasurer.measure(renderState.headers[ch], headerStyle)
+                    textMeasurer.measure((ch + 1).toString(), headerStyle)
                 }
                 drawText(
                     textLayoutResult = layout,
@@ -239,11 +225,13 @@ fun PatternView(
         }
 
         // Row numbers
-        val rowTexts = if (showRowNumbers) renderState.rowTextsDec else renderState.rowTextsHex
         clipRect(0f, headerHeight, scaledRowNumWidth, size.height) {
             for (r in firstRow..lastRow) {
                 val rowY = r * rowHeight + scrollY
-                val layout = rowLayouts.get(r) { textMeasurer.measure(rowTexts[r], baseStyle) }
+                val layout = rowLayouts.get(r) {
+                    val text = if (showRowNumbers) r.toString() else "%02X".format(r)
+                    textMeasurer.measure(text, baseStyle)
+                }
                 drawText(
                     textLayoutResult = layout,
                     color = if (r == row) colors.currentRowNumber else colors.rowNumber,

@@ -33,6 +33,7 @@ import com.lossydragon.modplayer.ui.activityViewModel
 import com.lossydragon.modplayer.ui.components.MessageBox
 import com.lossydragon.modplayer.ui.components.PlayFloatingToolbar
 import com.lossydragon.modplayer.ui.components.ProgressbarIndicator
+import com.lossydragon.modplayer.ui.components.previewModules
 import com.lossydragon.modplayer.ui.screens.browser.components.BreadCrumbs
 import com.lossydragon.modplayer.ui.screens.browser.components.BrowserInputField
 import com.lossydragon.modplayer.ui.screens.browser.components.BrowserListItem
@@ -465,44 +466,11 @@ private data class BrowserPreviewState(
 
 private class BrowserPreviewParameter : PreviewParameterProvider<BrowserPreviewState> {
 
-    private val sampleFiles = persistentListOf(
-        ModuleEntity(
-            filePath = "content://preview/1",
-            filename = "a_journey_into_sound.far",
-            fileExtension = "far",
-            fileSize = 123_456L,
-            moduleName = "A Journey Into Sound",
-            moduleType = "Farandole Composer",
-        ),
-        ModuleEntity(
-            filePath = "content://preview/2",
-            filename = "aegis_-_beneath_the_fallen_stars.it",
-            fileExtension = "it",
-            fileSize = 1_820_792L,
-            moduleName = "Beneath the Fallen Stars",
-            moduleType = "Impulse Tracker",
-        ),
-        ModuleEntity(
-            filePath = "content://preview/3",
-            filename = "alpharapii.mod",
-            fileExtension = "mod",
-            fileSize = 45_678L,
-            moduleName = "alpharapii",
-            moduleType = "Amiga Protracker/Compatible",
-        ),
-        ModuleEntity(
-            filePath = "content://preview/4",
-            filename = "chiptune_no_184.mod",
-            fileExtension = "mod",
-            fileSize = 6_658L,
-            moduleName = "Chiptune No. 184",
-            moduleType = "Amiga Protracker/Compatible",
-        ),
-    )
+    private val sampleFiles = previewModules
 
     private val sampleDirs = persistentListOf(
-        FileItem(name = "TheModArchive", uri = "1".toUri(), isDirectory = true, size = 0L),
-        FileItem(name = "Demos", uri = "2".toUri(), isDirectory = true, size = 0L),
+        FileItem(name = "TheModArchive", uri = "1".toUri()),
+        FileItem(name = "Demos", uri = "2".toUri()),
     )
 
     private val baseBrowserState = BrowserUiState(

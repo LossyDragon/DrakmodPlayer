@@ -6,12 +6,13 @@
 #include <cerrno>
 #include <string>
 #include <cstring>
-#include <sched.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 #include "audio.h"
+#include "log.h"
 
 // Closes the fd on every exit path, including an exception while reading it.
 struct UniqueFd {
@@ -33,40 +34,6 @@ enum class ModuleCharset { CP437, LATIN1 };
 ModuleCharset charsetForFormat(const char* type);
 
 std::string decodeModuleText(const char* src, ModuleCharset charset);
-
-// Single-writer snapshot: the audio thread publishes without blocking, readers retry on a torn copy.
-template <typename T>
-struct SeqLock {
-  template <typename F>
-  void update(F&& fill) {
-    uint32_t s = seq.load(std::memory_order_relaxed);
-    seq.store(s + 1, std::memory_order_relaxed);
-    std::atomic_thread_fence(std::memory_order_seq_cst);
-    fill(data);
-    seq.store(s + 2, std::memory_order_release);
-  }
-
-  void reset() {
-    update([](T& d) { d = T{}; });
-  }
-
-  bool read(T& out) const {
-    for (int i = 0; i < 64; i++) {
-      uint32_t s1 = seq.load(std::memory_order_acquire);
-      if (s1 & 1) {
-        sched_yield();
-        continue;
-      }
-      out = data;
-      std::atomic_thread_fence(std::memory_order_acquire);
-      if (seq.load(std::memory_order_relaxed) == s1) return true;
-    }
-    return false;
-  }
-
-  std::atomic<uint32_t> seq{0};
-  T data{};
-};
 
 // At most SNAPSHOT_HZ pushes a second, so the history spans ~2 s: more than the largest buffer.
 constexpr int SNAPSHOT_HZ = 60;
@@ -167,9 +134,7 @@ struct FrameInfoFields {
   jfieldID bpm = nullptr;
   jfieldID time = nullptr;
   jfieldID totalTime = nullptr;
-  jfieldID frameTime = nullptr;
   jfieldID bufferSize = nullptr;
-  jfieldID totalSize = nullptr;
   jfieldID volume = nullptr;
   jfieldID loopCount = nullptr;
   jfieldID virtChannels = nullptr;
@@ -220,3 +185,38 @@ bool initFieldIds(JNIEnv* env);
 
 // The whole file, or empty when it cannot be read or is larger than any real module.
 std::vector<unsigned char> readFd(int fd);
+
+constexpr int MAX_CHANNELS = 64; // same as XMP_MAX_CHANNELS
+constexpr int MAX_BUFFER_SIZE = 1024;
+
+// What a backend gathers under its own lock and then hands to the publish functions below.
+struct ChannelData {
+  int count = 0;
+  std::array<int, MAX_CHANNELS> volumes{}, finalVols{}, pans{}, instruments{}, keys{}, periods{}, holdVols{}, positions{}, pitchbends{}, notes{}, samples{};
+};
+
+struct PatternRow {
+  int count = 0;
+  std::array<jbyte, MAX_CHANNELS> notes{}, instruments{}, fxType{}, fxParam{}, fx2Type{}, fx2Param{};
+};
+
+struct ModVarsData {
+  std::string name, type, comment;
+  const char* engine = "";
+  int pat = 0, trk = 0, chn = 0, ins = 0, smp = 0, spd = 0, bpm = 0, len = 0, rst = 0, gvl = 0, numSequences = 0;
+  std::vector<std::pair<int, int>> sequences; // entry point, duration in ms
+  std::vector<std::string> instruments;
+};
+
+// False when the Java string could not be created (an exception is then pending).
+bool setStringField(JNIEnv* env, jobject obj, jfieldID field, const char* value);
+bool setModInfo(JNIEnv* env, jobject modInfo, const std::string& name, const std::string& type);
+jobjectArray toStringArray(JNIEnv* env, const std::vector<std::string>& items);
+
+// "01 name": two hex digits; the UI relies on the width.
+std::string indexedName(int index, const std::string& name);
+
+void publishAudioStats(JNIEnv* env, jobject info);
+void publishChannelData(JNIEnv* env, jobject channelInfo, const ChannelData& data);
+void publishModVars(JNIEnv* env, jobject modVars, const ModVarsData& data);
+void publishPatternRow(JNIEnv* env, const PatternRow& row, jbyteArray notes, jbyteArray instruments, jbyteArray fxType, jbyteArray fxParm, jbyteArray fx2Type, jbyteArray fx2Parm);

@@ -11,17 +11,20 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import com.lossydragon.modplayer.R
-import com.lossydragon.modplayer.data.DownloadHistoryItem
 import com.lossydragon.modplayer.data.DownloadHistoryRepository
 import com.lossydragon.modplayer.data.ModArchiveService
 import com.lossydragon.modplayer.data.ModuleRepository
 import com.lossydragon.modplayer.data.ResultPagingSource
 import com.lossydragon.modplayer.data.SafDataSource
 import com.lossydragon.modplayer.db.AppPreferences
+import com.lossydragon.modplayer.db.entity.DownloadHistoryEntity
 import com.lossydragon.modplayer.db.entity.ModuleEntity
+import com.lossydragon.modplayer.model.ArtistResult
 import com.lossydragon.modplayer.model.Module
 import com.lossydragon.modplayer.model.ModuleResult
 import com.lossydragon.modplayer.model.ResultItem
+import com.lossydragon.modplayer.model.SearchListResult
+import com.lossydragon.modplayer.model.TypeResult
 import com.lossydragon.modplayer.util.UiText
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
@@ -57,11 +60,10 @@ enum class SearchType { ARTIST, TITLE }
 
 enum class SearchResultType { NONE, MODULES, ARTISTS }
 
-private sealed interface SearchCommand {
-    data object Idle : SearchCommand
-    data class FileOrTitle(val query: String) : SearchCommand
-    data class Artist(val query: String) : SearchCommand
-    data class ArtistById(val id: Int) : SearchCommand
+/** What a results screen lists; each one is its own nav entry. */
+sealed interface ResultRequest {
+    data class Search(val query: String, val type: SearchType) : ResultRequest
+    data class Artist(val id: Int, val alias: String) : ResultRequest
 }
 
 /** Loading is derived from `LazyPagingItems.loadState`, not tracked here. */
@@ -73,11 +75,9 @@ data class DownloadSearchState(
 
 @Immutable
 sealed class DownloadStatus {
-    data class Error(val message: UiText) : DownloadStatus()
     data class Progress(val percent: Float) : DownloadStatus()
     data object Loading : DownloadStatus()
     data object None : DownloadStatus()
-    data object Success : DownloadStatus()
 }
 
 /** One-shot notifications; the UI shows them as a snackbar. */
@@ -113,13 +113,13 @@ class DownloadsViewModel(
 
     private var downloadJob: Job? = null
     private val lastDirectory: Flow<String?> = prefs.getLastDirectoryFlow()
-    private val searchCommand = MutableStateFlow<SearchCommand>(SearchCommand.Idle)
+    private val activeRequest = MutableStateFlow<ResultRequest?>(null)
     private val pagingConfig = PagingConfig(pageSize = 25, enablePlaceholders = false)
 
     val moduleResultState: StateFlow<ModuleResultState>
         field = MutableStateFlow(ModuleResultState())
 
-    val history: StateFlow<ImmutableList<DownloadHistoryItem>> = historyRepo.getAllFlow()
+    val history: StateFlow<ImmutableList<DownloadHistoryEntity>> = historyRepo.getAllFlow()
         .map { it.toPersistentList() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), persistentListOf())
 
@@ -129,43 +129,40 @@ class DownloadsViewModel(
     val searchState: StateFlow<DownloadSearchState>
         field = MutableStateFlow(DownloadSearchState())
 
-    val pagingData: Flow<PagingData<ResultItem>> = searchCommand
-        .flatMapLatest { command ->
-            when (command) {
-                is SearchCommand.FileOrTitle -> Pager(pagingConfig) {
-                    ResultPagingSource(
-                        fetch = { page -> service.searchByFileNameOrTitle(command.query, page) },
-                        extract = { it.module }
-                    )
-                }.flow
+    val pagingData: Flow<PagingData<ResultItem>> = activeRequest
+        .flatMapLatest { request ->
+            when (request) {
+                is ResultRequest.Artist -> pager(SearchListResult::module) {
+                    service.getArtistById(request.id, it)
+                }
 
-                is SearchCommand.ArtistById -> Pager(pagingConfig) {
-                    ResultPagingSource(
-                        fetch = { page -> service.getArtistById(command.id, page) },
-                        extract = { it.module }
-                    )
-                }.flow
+                is ResultRequest.Search if request.type == SearchType.ARTIST -> pager(
+                    ArtistResult::listItems
+                ) {
+                    service.getArtistSearch(request.query, it)
+                }
 
-                is SearchCommand.Artist -> Pager(pagingConfig) {
-                    ResultPagingSource(
-                        fetch = { page -> service.getArtistSearch(command.query, page) },
-                        extract = { it.listItems }
-                    )
-                }.flow
+                is ResultRequest.Search -> pager(SearchListResult::module) {
+                    service.searchByFileNameOrTitle(request.query, it)
+                }
 
-                SearchCommand.Idle -> flowOf(PagingData.empty())
+                else -> flowOf(PagingData.empty())
             }
         }
         .cachedIn(viewModelScope)
 
+    private fun <T : TypeResult> pager(
+        extract: (T) -> List<ResultItem>,
+        fetch: suspend (page: Int) -> Result<T>
+    ) = Pager(pagingConfig) { ResultPagingSource(fetch, extract) }.flow
+
+    /** A negative [id] fetches a random module. */
     fun getModuleById(id: Int) {
-        if (id < 0) {
-            getRandomModule()
-            return
-        }
+        val isRandom = id < 0
         viewModelScope.launch {
-            moduleResultState.update { it.copy(isLoading = true, isRandom = false) }
-            service.getModuleById(id).fold(
+            moduleResultState.update { it.copy(isLoading = true, isRandom = isRandom) }
+            val fetched = if (isRandom) service.getRandomModule() else service.getModuleById(id)
+            fetched.fold(
                 onSuccess = { result ->
                     moduleResultState.update {
                         it.copy(
@@ -182,25 +179,7 @@ class DownloadsViewModel(
         }
     }
 
-    fun getRandomModule() {
-        viewModelScope.launch {
-            moduleResultState.update { it.copy(isLoading = true, isRandom = true) }
-            service.getRandomModule().fold(
-                onSuccess = { result ->
-                    moduleResultState.update {
-                        it.copy(
-                            result = result,
-                            moduleExists = checkExists(result.module),
-                            isLoading = false,
-                            softError = null,
-                        )
-                    }
-                    historyRepo.add(result.module)
-                },
-                onFailure = ::handleFailure
-            )
-        }
-    }
+    fun getRandomModule() = getModuleById(-1)
 
     fun downloadModule(module: Module) {
         val previous = downloadJob
@@ -260,7 +239,7 @@ class DownloadsViewModel(
                 // Make it show up in the file browser without a manual refresh.
                 moduleRepo.indexDirectoryShallow(rootUri, download.dirUri)
                 moduleResultState.update {
-                    it.copy(downloadStatus = DownloadStatus.Success, moduleExists = true)
+                    it.copy(downloadStatus = DownloadStatus.None, moduleExists = true)
                 }
             } catch (e: CancellationException) {
                 saf.discardPartialDownload(download)
@@ -276,7 +255,7 @@ class DownloadsViewModel(
 
     private fun setDownloadError(@StringRes fallback: Int, detail: String? = null) {
         val message = detail?.let { UiText.Raw(it) } ?: UiText.Res(fallback)
-        moduleResultState.update { it.copy(downloadStatus = DownloadStatus.Error(message)) }
+        moduleResultState.update { it.copy(downloadStatus = DownloadStatus.None) }
         _events.trySend(DownloadsEvent.Error(message))
     }
 
@@ -324,43 +303,24 @@ class DownloadsViewModel(
         }
     }
 
-    // The search functions ignore a repeat of the current command so a results screen can
-    // re-issue its request on re-entry without dropping the loaded pages.
-
-    fun searchFileOrTitle(query: String) {
-        val command = SearchCommand.FileOrTitle(query)
-        if (searchCommand.value == command) return
-        searchState.update {
-            it.copy(
-                title = UiText.Res(R.string.download_title_results, query),
-                activeType = SearchResultType.MODULES,
-            )
+    /**
+     * Ignores a repeat of the current request so a results screen can re-issue it on
+     * re-entry without dropping the loaded pages.
+     */
+    fun search(request: ResultRequest) {
+        if (activeRequest.value == request) return
+        val artists = request is ResultRequest.Search && request.type == SearchType.ARTIST
+        val title =
+            if (artists) R.string.download_title_artists else R.string.download_title_results
+        val query = when (request) {
+            is ResultRequest.Search -> request.query
+            is ResultRequest.Artist -> request.alias
         }
-        searchCommand.value = command
-    }
-
-    fun searchArtist(query: String) {
-        val command = SearchCommand.Artist(query)
-        if (searchCommand.value == command) return
-        searchState.update {
-            it.copy(
-                title = UiText.Res(R.string.download_title_artists, query),
-                activeType = SearchResultType.ARTISTS,
-            )
-        }
-        searchCommand.value = command
-    }
-
-    fun getArtistById(id: Int, alias: String) {
-        val command = SearchCommand.ArtistById(id)
-        if (searchCommand.value == command) return
-        searchState.update {
-            it.copy(
-                title = UiText.Res(R.string.download_title_results, alias),
-                activeType = SearchResultType.MODULES,
-            )
-        }
-        searchCommand.value = command
+        searchState.value = DownloadSearchState(
+            title = UiText.Res(title, query),
+            activeType = if (artists) SearchResultType.ARTISTS else SearchResultType.MODULES,
+        )
+        activeRequest.value = request
     }
 
     private fun handleFailure(t: Throwable) {

@@ -8,16 +8,14 @@ import androidx.compose.material3.*
 import androidx.compose.material3.SheetValue.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.graphics.*
 import androidx.compose.ui.res.*
-import androidx.compose.ui.text.style.*
 import androidx.compose.ui.tooling.preview.*
 import androidx.compose.ui.unit.*
 import com.lossydragon.modplayer.R
 import com.lossydragon.modplayer.db.entity.ModuleEntity
+import com.lossydragon.modplayer.ui.components.previewModules
 import com.lossydragon.modplayer.ui.theme.AppTheme
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.toPersistentList
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,31 +70,10 @@ private fun QueueListItem(
     file: ModuleEntity,
     onItemClick: (Int) -> Unit
 ) {
-    ListItem(
-        modifier = Modifier.fillMaxWidth(),
+    SheetRow(
+        text = file.name,
+        isCurrent = isCurrentItem,
         onClick = { onItemClick(index) },
-        colors = ListItemDefaults.colors(
-            containerColor = Color.Transparent
-        ),
-        shapes = ListItemDefaults.shapes(
-            shape = MaterialTheme.shapes.small,
-            focusedShape = MaterialTheme.shapes.small,
-            pressedShape = MaterialTheme.shapes.small,
-        ),
-        content = {
-            Text(
-                text = file.name,
-                style = if (isCurrentItem) {
-                    MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                } else {
-                    MaterialTheme.typography.bodyMedium
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
         leadingContent = {
             Text(
                 text = "${index + 1}",
@@ -143,14 +120,7 @@ private fun Preview() {
             )
             QueueSheet(
                 sheetState = sheetState,
-                queue = List(10) {
-                    ModuleEntity(
-                        filePath = "content://preview/$it",
-                        filename = "Item $it",
-                        fileExtension = "669",
-                        fileSize = 669L,
-                    )
-                }.toPersistentList(),
+                queue = previewModules,
                 currentIndex = currentIndex,
                 onItemClick = { currentIndex = it },
                 onDismiss = {},

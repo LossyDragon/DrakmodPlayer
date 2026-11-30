@@ -158,17 +158,16 @@ fun MiniPlayerBar(
                         IconButton(
                             onClick = onPlayPause,
                             content = {
-                                if (isPlaying) {
-                                    Icon(
-                                        imageVector = Icons.Default.Pause,
-                                        contentDescription = stringResource(R.string.desc_pause)
+                                Icon(
+                                    imageVector = if (isPlaying) {
+                                        Icons.Default.Pause
+                                    } else {
+                                        Icons.Default.PlayArrow
+                                    },
+                                    contentDescription = stringResource(
+                                        if (isPlaying) R.string.desc_pause else R.string.play
                                     )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Default.PlayArrow,
-                                        contentDescription = stringResource(R.string.play)
-                                    )
-                                }
+                                )
                             }
                         )
                         IconButton(
@@ -260,73 +259,43 @@ private class MiniPlayerPreviewParameter : PreviewParameterProvider<MiniPlayerPr
         ),
     )
 
-    private val itModVars = ModVars(name = "Beneath the Fallen Stars", type = "Impulse Tracker")
+    private val midQueue = PlayerUiState(
+        status = PlaybackStatus.PLAYING,
+        currentModule = sampleFiles[1],
+        currentQueueIndex = 1,
+        queue = sampleFiles,
+        modVars = ModVars(name = "Beneath the Fallen Stars", type = "Impulse Tracker"),
+        hasNext = true,
+        hasPrevious = true,
+    )
+    private val lastTrack = midQueue.copy(currentModule = sampleFiles[3], currentQueueIndex = 3)
 
     private val baseFrameInfo = FrameInfo(time = 47_000, totalTime = 237_000)
 
     override val values = sequenceOf(
-        MiniPlayerPreviewState(
-            description = "Playing - mid queue",
-            state = PlayerUiState(
-                status = PlaybackStatus.PLAYING,
-                currentModule = sampleFiles[1],
-                currentQueueIndex = 1,
-                queue = sampleFiles,
-                modVars = itModVars,
-                hasNext = true,
-                hasPrevious = true,
-            ),
-            frameInfo = baseFrameInfo,
-        ),
+        MiniPlayerPreviewState("Playing - mid queue", midQueue, baseFrameInfo),
         MiniPlayerPreviewState(
             description = "Paused - mid queue",
-            state = PlayerUiState(
-                status = PlaybackStatus.PAUSED,
-                currentModule = sampleFiles[1],
-                currentQueueIndex = 1,
-                queue = sampleFiles,
-                modVars = itModVars,
-                hasNext = true,
-                hasPrevious = true,
-            ),
+            state = midQueue.copy(status = PlaybackStatus.PAUSED),
             frameInfo = baseFrameInfo,
         ),
         MiniPlayerPreviewState(
             description = "Playing - first track (no prev)",
-            state = PlayerUiState(
-                status = PlaybackStatus.PLAYING,
+            state = midQueue.copy(
                 currentModule = sampleFiles[0],
                 currentQueueIndex = 0,
-                queue = sampleFiles,
-                modVars = itModVars,
-                hasNext = true,
+                hasPrevious = false,
             ),
             frameInfo = baseFrameInfo.copy(time = 12_000),
         ),
         MiniPlayerPreviewState(
             description = "Playing - last track (no next)",
-            state = PlayerUiState(
-                status = PlaybackStatus.PLAYING,
-                currentModule = sampleFiles[3],
-                currentQueueIndex = 3,
-                queue = sampleFiles,
-                modVars = itModVars,
-                hasPrevious = true,
-            ),
+            state = lastTrack.copy(hasNext = false),
             frameInfo = baseFrameInfo.copy(time = 190_000),
         ),
         MiniPlayerPreviewState(
             description = "Playing - repeat all",
-            state = PlayerUiState(
-                status = PlaybackStatus.PLAYING,
-                currentModule = sampleFiles[3],
-                currentQueueIndex = 3,
-                queue = sampleFiles,
-                repeatMode = Player.REPEAT_MODE_ALL,
-                modVars = itModVars,
-                hasNext = true,
-                hasPrevious = true,
-            ),
+            state = lastTrack.copy(repeatMode = Player.REPEAT_MODE_ALL),
             frameInfo = baseFrameInfo,
         ),
     )

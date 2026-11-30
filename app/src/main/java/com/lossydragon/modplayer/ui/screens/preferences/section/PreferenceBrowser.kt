@@ -41,13 +41,7 @@ fun PreferenceBrowser(colors: ListItemColors) {
     }.collectAsStateWithLifecycle("")
 
     PreferenceSection(
-        title = {
-            Text(
-                text = stringResource(R.string.pref_title_browser),
-                style = MaterialTheme.typography.headlineSmall
-            )
-        },
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        title = R.string.pref_title_browser,
         content = {
             SettingsMenuLink(
                 title = { Text(text = stringResource(R.string.pref_start_location)) },

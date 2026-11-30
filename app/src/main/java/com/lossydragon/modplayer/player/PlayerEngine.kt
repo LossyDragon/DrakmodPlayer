@@ -100,11 +100,7 @@ class PlayerEngine(
 
     /** Everything the engine reads from preferences, as one snapshot. */
     private data class EnginePrefs(
-        val sampleRate: Int,
-        val bufferMs: Int,
-        val format: Int,
-        val perfMode: Int,
-        val audioApi: Int,
+        val audio: AudioConfig,
         val playerFlags: Int,
         val defaultPan: Int,
         val volumeBoost: Int,
@@ -113,9 +109,7 @@ class PlayerEngine(
         val interpolation: Int,
         val volume: Int,
         val backend: RenderingBackend
-    ) {
-        val audioConfig get() = AudioConfig(sampleRate, bufferMs, format, perfMode, audioApi)
-    }
+    )
 
     /** Stream-level settings that only take effect by reopening the Oboe stream. */
     private data class AudioConfig(
@@ -147,7 +141,13 @@ class PlayerEngine(
         )
     ) { v ->
         EnginePrefs(
-            sampleRate = v[0], bufferMs = v[1], format = v[2], perfMode = v[3], audioApi = v[4],
+            audio = AudioConfig(
+                sampleRate = v[0],
+                bufferMs = v[1],
+                format = v[2],
+                perfMode = v[3],
+                audioApi = v[4],
+            ),
             playerFlags = v[5], defaultPan = v[6], volumeBoost = v[7], stereoMix = v[8],
             dsp = v[9], interpolation = v[10], volume = v[11],
             backend = RenderingBackend.fromId(v[12]),
@@ -173,7 +173,7 @@ class PlayerEngine(
         val p = prefs()
         Timber.d("load: '${file.filename}' backend=${p.backend} initialized=$initialized")
         selectBackend(p.backend)
-        reopenAudioIfConfigChanged(p.audioConfig)
+        reopenAudioIfConfigChanged(p.audio)
         stop()
         if (!initialized && !initAudio(p)) return LoadResult.NO_AUDIO
         applyPreLoadSettings(p)
@@ -199,7 +199,7 @@ class PlayerEngine(
         paused = false
         Player.setLoopMode(isRepeatOne)
         val p = prefs()
-        if (Player.startPlayer(p.sampleRate, p.format) != 0) {
+        if (Player.startPlayer(p.audio.sampleRate, p.audio.format) != 0) {
             Timber.e("${Player.renderingBackend}.startPlayer() failed")
             val backend = Player.renderingBackend.toString()
             val message = context.getString(R.string.error_backend_start, backend)
@@ -341,18 +341,19 @@ class PlayerEngine(
     }
 
     private fun initAudio(p: EnginePrefs): Boolean {
-        val isMono = p.format and Player.XMP_FORMAT_MONO != 0
+        val a = p.audio
+        val isMono = a.format and Player.XMP_FORMAT_MONO != 0
         Timber.d("initAudio: $p")
         initialized = Player.init(
-            rate = p.sampleRate,
-            ms = p.bufferMs,
-            perfMode = p.perfMode,
+            rate = a.sampleRate,
+            ms = a.bufferMs,
+            perfMode = a.perfMode,
             channels = if (isMono) Player.OBOE_CHANNELS_MONO else Player.OBOE_CHANNELS_STEREO,
-            audioApi = p.audioApi,
-            flags = p.format,
+            audioApi = a.audioApi,
+            flags = a.format,
         )
         if (!initialized) Timber.e("${Player.renderingBackend}.init() failed")
-        activeAudioConfig = p.audioConfig.takeIf { initialized }
+        activeAudioConfig = a.takeIf { initialized }
         return initialized
     }
 

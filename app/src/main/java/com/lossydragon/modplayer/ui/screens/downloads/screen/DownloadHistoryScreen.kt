@@ -13,7 +13,7 @@ import androidx.compose.ui.tooling.preview.*
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lossydragon.modplayer.R
-import com.lossydragon.modplayer.data.DownloadHistoryItem
+import com.lossydragon.modplayer.db.entity.DownloadHistoryEntity
 import com.lossydragon.modplayer.ui.components.BackButton
 import com.lossydragon.modplayer.ui.components.ConfirmDialog
 import com.lossydragon.modplayer.ui.components.MessageBox
@@ -58,7 +58,7 @@ internal fun DownloadHistoryScreen(
 
 @Composable
 private fun DownloadHistoryContent(
-    history: ImmutableList<DownloadHistoryItem>,
+    history: ImmutableList<DownloadHistoryEntity>,
     onBack: () -> Unit,
     onModuleClick: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -128,7 +128,7 @@ private fun DownloadHistoryContent(
                                             modifier = Modifier
                                                 .animateItem()
                                                 .padding(bottom = ListItemDefaults.SegmentedGap),
-                                            text = item.songtitle,
+                                            text = item.songTitle,
                                             supportingText = item.artist,
                                             leadingText = item.format,
                                             trailingText = stringResource(
@@ -160,8 +160,8 @@ private enum class HistoryBucket(@param:StringRes val label: Int) {
 
 /** Splits history into day buckets, keeping the incoming (newest first) order inside each. */
 private fun groupByDay(
-    history: List<DownloadHistoryItem>
-): List<Pair<HistoryBucket, List<DownloadHistoryItem>>> {
+    history: List<DownloadHistoryEntity>
+): List<Pair<HistoryBucket, List<DownloadHistoryEntity>>> {
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
     val startOfToday = today.atStartOfDay(zone).toInstant().toEpochMilli()
@@ -184,7 +184,7 @@ private fun groupByDay(
 private fun Preview_Empty() {
     AppTheme {
         DownloadHistoryContent(
-            history = emptyList<DownloadHistoryItem>().toPersistentList(),
+            history = emptyList<DownloadHistoryEntity>().toPersistentList(),
             onBack = {},
             onModuleClick = {},
             onShowDialog = {},
@@ -198,10 +198,10 @@ private fun Preview() {
     AppTheme {
         DownloadHistoryContent(
             history = Array(10) {
-                DownloadHistoryItem(
+                DownloadHistoryEntity(
                     id = it,
                     filename = "song_$it.mod",
-                    songtitle = "Song Title $it",
+                    songTitle = "Song Title $it",
                     format = "MOD",
                     bytes = (it + 1) * 1234,
                     artist = "Song Artist $it",

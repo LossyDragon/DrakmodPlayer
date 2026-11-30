@@ -46,15 +46,7 @@ class FileLoggingTree(private val context: Context) : Timber.Tree() {
 
     override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
         if (!enabled) return
-        val level = when (priority) {
-            Log.VERBOSE -> "V"
-            Log.DEBUG -> "D"
-            Log.INFO -> "I"
-            Log.WARN -> "W"
-            Log.ERROR -> "E"
-            Log.ASSERT -> "A"
-            else -> "?"
-        }
+        val level = LEVELS.getOrElse(priority) { '?' }
 
         val now = System.currentTimeMillis()
         val body = buildString {
@@ -89,19 +81,11 @@ class FileLoggingTree(private val context: Context) : Timber.Tree() {
     }
 
     private fun flush() {
-        try {
-            writer?.flush()
-        } catch (_: Exception) {
-            closeWriter()
-        }
+        runCatching { writer?.flush() }.onFailure { closeWriter() }
     }
 
     private fun closeWriter() {
-        try {
-            writer?.close()
-        } catch (_: Exception) {
-            // Ignore
-        }
+        runCatching { writer?.close() }
         writer = null
     }
 
@@ -129,5 +113,8 @@ class FileLoggingTree(private val context: Context) : Timber.Tree() {
         private const val LOG_FILE_NAME = "drakmod_debug.log"
         private const val MAX_FILE_SIZE = 4 * 1024 * 1024L // 4MB
         private const val FLUSH_INTERVAL_S = 2L
+
+        /** Indexed by [Log] priority, VERBOSE (2) to ASSERT (7). */
+        private const val LEVELS = "??VDIWEA"
     }
 }

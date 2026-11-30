@@ -29,13 +29,7 @@ fun PreferenceInfo(
     val fileLogging by prefs.collectPref(false) { getFileLoggingFlow() }
 
     PreferenceSection(
-        title = {
-            Text(
-                text = stringResource(R.string.pref_title_about),
-                style = MaterialTheme.typography.headlineSmall
-            )
-        },
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        title = R.string.pref_title_about,
         content = {
             SettingsMenuLink(
                 title = { Text(text = stringResource(R.string.pref_formats_mpt)) },

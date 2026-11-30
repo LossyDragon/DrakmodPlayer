@@ -42,9 +42,7 @@ enum class BrowserSortOrder { NAME, TYPE, SIZE }
 
 @Immutable
 data class FileItem(
-    val isDirectory: Boolean,
     val name: String,
-    val size: Long,
     val uri: Uri
 )
 
@@ -281,7 +279,7 @@ class FileBrowserViewModel(
             val dirs = children
                 .filter { it.isDirectory }
                 .sortedBy { it.filename.lowercase() }
-                .map { FileItem(name = it.filename, uri = it.uri, isDirectory = true, size = 0L) }
+                .map { FileItem(name = it.filename, uri = it.uri) }
                 .toImmutableList()
 
             val files = children

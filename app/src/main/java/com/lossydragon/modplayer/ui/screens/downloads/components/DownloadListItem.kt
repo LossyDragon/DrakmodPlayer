@@ -1,14 +1,11 @@
 package com.lossydragon.modplayer.ui.screens.downloads.components
 
-import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.vector.*
 import androidx.compose.ui.res.*
-import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.tooling.preview.*
 import androidx.compose.ui.unit.*
@@ -26,96 +23,45 @@ internal fun DownloadListItem(
     trailingText: String? = null,
     leadingText: String? = null,
     leadingIcon: ImageVector? = null,
-    segmentedShapes: ListItemShapes? = null,
+    segmentedShapes: ListItemShapes,
     onClick: () -> Unit
 ) {
-    val leadingContent: (@Composable () -> Unit)? = when {
-        leadingText != null -> {
-            {
-                if (segmentedShapes != null) {
-                    LeadingBadge(text = leadingText)
-                } else {
-                    FormatsIcon(text = leadingText)
-                }
+    SegmentedListItem(
+        modifier = modifier,
+        onClick = onClick,
+        shapes = segmentedShapes,
+        colors = segmentedRowColors(),
+        leadingContent = when {
+            leadingText != null -> {
+                { LeadingBadge(text = leadingText) }
             }
-        }
 
-        leadingIcon != null -> {
-            { LeadingBadge(icon = leadingIcon) }
-        }
+            leadingIcon != null -> {
+                { LeadingBadge(icon = leadingIcon) }
+            }
 
-        else -> null
-    }
-    val content: @Composable () -> Unit = {
-        Text(
-            text = text.fromHtml().ifBlank { stringResource(R.string.untitled) },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-    val supportingContent: (@Composable () -> Unit)? = supportingText?.let {
-        {
-            Text(
-                text = it.fromHtml(),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-    val trailingContent: (@Composable () -> Unit)? = trailingText?.let {
-        {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.labelSmall
-            )
-        }
-    }
-
-    if (segmentedShapes != null) {
-        SegmentedListItem(
-            modifier = modifier,
-            onClick = onClick,
-            shapes = segmentedShapes,
-            colors = segmentedRowColors(),
-            leadingContent = leadingContent,
-            content = content,
-            supportingContent = supportingContent,
-            trailingContent = trailingContent,
-        )
-    } else {
-        ListItem(
-            modifier = modifier,
-            onClick = onClick,
-            shapes = ListItemDefaults.shapes(
-                shape = MaterialTheme.shapes.small,
-                focusedShape = MaterialTheme.shapes.small,
-                pressedShape = MaterialTheme.shapes.small,
-            ),
-            leadingContent = leadingContent,
-            content = content,
-            supportingContent = supportingContent,
-            trailingContent = trailingContent,
-        )
-    }
-}
-
-@Composable
-private fun FormatsIcon(text: String) {
-    val shape = MaterialTheme.shapes.extraSmall
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest, shape)
-            .border(2.dp, MaterialTheme.colorScheme.outline, shape),
-        contentAlignment = Alignment.Center,
+            else -> null
+        },
         content = {
             Text(
-                text = text,
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurface,
+                text = text.fromHtml().ifBlank { stringResource(R.string.untitled) },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-        }
+        },
+        supportingContent = supportingText?.let {
+            {
+                Text(
+                    text = it.fromHtml(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        trailingContent = trailingText?.let {
+            { Text(text = it, style = MaterialTheme.typography.labelSmall) }
+        },
     )
 }
 
@@ -124,7 +70,11 @@ private fun FormatsIcon(text: String) {
 private fun ArtistListItem_Preview() {
     AppTheme {
         Surface {
-            DownloadListItem(text = "Artist Alias", onClick = {})
+            DownloadListItem(
+                text = "Artist Alias",
+                segmentedShapes = ListItemDefaults.segmentedShapes(0, 1),
+                onClick = {},
+            )
         }
     }
 }
@@ -139,6 +89,7 @@ private fun ModuleListItem_Preview() {
                 supportingText = stringResource(R.string.app_name),
                 leadingText = "669",
                 trailingText = stringResource(R.string.size_kb, 99999),
+                segmentedShapes = ListItemDefaults.segmentedShapes(0, 1),
                 onClick = {},
             )
         }

@@ -92,6 +92,13 @@ fun ContentResolver.queryDirectoryEntries(treeRoot: Uri, docId: String): List<Di
 
 private const val DOWNLOAD_ROOT = "TheModArchive"
 
+private inline fun <T> orNullLogged(block: () -> T?): T? = try {
+    block()
+} catch (e: Exception) {
+    Timber.e(e)
+    null
+}
+
 /** Document id of the child of [parentDocId] named [name], or null. */
 private fun ContentResolver.findChild(
     treeUri: Uri,
@@ -141,15 +148,12 @@ private fun ContentResolver.findOrCreateChildDir(
 private fun Context.getDownloadDir(
     rootUri: Uri,
     module: Module
-): Uri? = try {
+): Uri? = orNullLogged {
     val rootDoc = DocumentsContract.getTreeDocumentId(rootUri)
     val cr = contentResolver
     val tmaDoc = cr.findOrCreateChildDir(rootUri, rootDoc, DOWNLOAD_ROOT) ?: return null
     val artistDoc = cr.findOrCreateChildDir(rootUri, tmaDoc, module.artist) ?: tmaDoc
     DocumentsContract.buildDocumentUriUsingTree(rootUri, artistDoc)
-} catch (e: Exception) {
-    Timber.e(e)
-    null
 }
 
 /**
@@ -160,16 +164,13 @@ internal fun Context.findDownloadedModule(
     rootUri: Uri,
     artist: String,
     filename: String
-): Uri? = try {
+): Uri? = orNullLogged {
     val rootDocId = DocumentsContract.getTreeDocumentId(rootUri)
     val cr = contentResolver
     val tmaDocId = cr.findChild(rootUri, rootDocId, DOWNLOAD_ROOT, dirOnly = true)
     val dirDocId = tmaDocId?.let { cr.findChild(rootUri, it, artist, dirOnly = true) ?: it }
     dirDocId?.let { cr.findChild(rootUri, it, filename) }
         ?.let { DocumentsContract.buildDocumentUriUsingTree(rootUri, it) }
-} catch (e: Exception) {
-    Timber.e(e)
-    null
 }
 
 /** An in-progress download: bytes go to [partUri]; [finalName] is applied by [finalizeDownload]. */
@@ -194,7 +195,7 @@ private fun ContentResolver.findChildFile(rootUri: Uri, dirUri: Uri, name: Strin
 fun Context.createPartialDownload(
     rootUri: Uri,
     module: Module
-): PartialDownload? = try {
+): PartialDownload? = orNullLogged {
     val dirUri = getDownloadDir(rootUri, module) ?: return null
     val finalName = module.downloadFilename
     val partName = finalName + PART_SUFFIX
@@ -204,28 +205,18 @@ fun Context.createPartialDownload(
     val partUri = DocumentsContract.createDocument(cr, dirUri, "application/octet-stream", partName)
         ?: return null
     PartialDownload(dirUri, partUri, finalName)
-} catch (e: Exception) {
-    Timber.e(e)
-    null
 }
 
 /** Opens the `.part` document for writing. Caller closes it. */
-fun Context.openPartialDownload(download: PartialDownload): OutputStream? = try {
-    contentResolver.openOutputStream(download.partUri)
-} catch (e: Exception) {
-    Timber.e(e)
-    null
-}
+fun Context.openPartialDownload(download: PartialDownload): OutputStream? =
+    orNullLogged { contentResolver.openOutputStream(download.partUri) }
 
 /** Replaces any existing final file and renames the `.part` into place. Returns the final URI. */
-fun Context.finalizeDownload(rootUri: Uri, download: PartialDownload): Uri? = try {
+fun Context.finalizeDownload(rootUri: Uri, download: PartialDownload): Uri? = orNullLogged {
     val cr = contentResolver
     cr.findChildFile(rootUri, download.dirUri, download.finalName)
         ?.let { DocumentsContract.deleteDocument(cr, it) }
     DocumentsContract.renameDocument(cr, download.partUri, download.finalName)
-} catch (e: Exception) {
-    Timber.e(e)
-    null
 }
 
 /** Removes the `.part` file of a failed or cancelled download. */

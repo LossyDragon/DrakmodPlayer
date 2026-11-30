@@ -31,11 +31,7 @@ int get_effective_format_flags(void); // XMP_FORMAT_* flags reconciled with the 
 
 int open_audio(int, int, int, int, int, int);
 
-int play_audio(void);
-
 int restart_audio(void);
-
-int stop_audio(void);
 
 void close_audio(void);
 
@@ -48,8 +44,6 @@ void clear_module_ended(void);
 void set_render_callback(AudioRenderCallback callback); // nullptr = silence
 
 void set_playing(int val); // 0 = silence+drain in-flight callback, 1 = play (clears module_ended)
-
-int is_playing(void);
 
 int pause_render(void); // silence + drain; returns previous playing state for resume_render
 

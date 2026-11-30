@@ -76,81 +76,39 @@ internal fun ChipList(
         contentPadding = PaddingValues(horizontal = 6.dp),
         content = {
             item {
-                FilterChip(
+                ToggleChip(
                     selected = isShuffle,
+                    label = if (isShuffle) R.string.chip_shuffle_on else R.string.chip_shuffle_off,
+                    icon = Icons.Default.Shuffle,
                     onClick = onShuffle,
-                    label = {
-                        val label = if (isShuffle) {
-                            R.string.chip_shuffle_on
-                        } else {
-                            R.string.chip_shuffle_off
-                        }
-                        Text(text = stringResource(label))
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer
-                    ),
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Shuffle,
-                            contentDescription = null,
-                            modifier = Modifier.size(AssistChipDefaults.IconSize)
-                        )
-                    }
                 )
             }
             item {
-                FilterChip(
+                ToggleChip(
                     selected = repeatMode != Player.REPEAT_MODE_OFF,
-                    onClick = onLoop,
-                    label = {
-                        val label = when (repeatMode) {
-                            Player.REPEAT_MODE_ONE -> R.string.chip_repeat_one
-                            Player.REPEAT_MODE_ALL -> R.string.chip_repeat_all
-                            else -> R.string.chip_repeat_off
-                        }
-                        Text(text = stringResource(label))
+                    label = when (repeatMode) {
+                        Player.REPEAT_MODE_ONE -> R.string.chip_repeat_one
+                        Player.REPEAT_MODE_ALL -> R.string.chip_repeat_all
+                        else -> R.string.chip_repeat_off
                     },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer
-                    ),
-                    leadingIcon = {
-                        val loopIcon = when (repeatMode) {
-                            Player.REPEAT_MODE_ONE -> Icons.Default.RepeatOne
-                            Player.REPEAT_MODE_ALL -> Icons.Default.RepeatOn
-                            else -> Icons.Default.Repeat
-                        }
-
-                        Icon(
-                            imageVector = loopIcon,
-                            contentDescription = null,
-                            modifier = Modifier.size(AssistChipDefaults.IconSize)
-                        )
-                    }
+                    icon = when (repeatMode) {
+                        Player.REPEAT_MODE_ONE -> Icons.Default.RepeatOne
+                        Player.REPEAT_MODE_ALL -> Icons.Default.RepeatOn
+                        else -> Icons.Default.Repeat
+                    },
+                    onClick = onLoop,
                 )
             }
             item {
-                FilterChip(
+                ToggleChip(
                     selected = isSubSongs,
-                    onClick = onPlaySubSongs,
-                    label = {
-                        val label = if (isSubSongs) {
-                            R.string.chip_subsongs_on
-                        } else {
-                            R.string.chip_subsongs_off
-                        }
-                        Text(text = stringResource(label))
+                    label = if (isSubSongs) {
+                        R.string.chip_subsongs_on
+                    } else {
+                        R.string.chip_subsongs_off
                     },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer
-                    ),
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.AccountTree,
-                            contentDescription = null,
-                            modifier = Modifier.size(AssistChipDefaults.IconSize)
-                        )
-                    }
+                    icon = Icons.Default.AccountTree,
+                    onClick = onPlaySubSongs,
                 )
             }
 
@@ -158,16 +116,37 @@ internal fun ChipList(
                 AssistChip(
                     onClick = chip.onClick,
                     label = { Text(text = stringResource(chip.label)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = chip.icon,
-                            contentDescription = null,
-                            modifier = Modifier.size(AssistChipDefaults.IconSize)
-                        )
-                    }
+                    leadingIcon = { ChipIcon(chip.icon) }
                 )
             }
         }
+    )
+}
+
+@Composable
+private fun ToggleChip(
+    selected: Boolean,
+    @StringRes label: Int,
+    icon: ImageVector,
+    onClick: () -> Unit
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(text = stringResource(label)) },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer
+        ),
+        leadingIcon = { ChipIcon(icon) }
+    )
+}
+
+@Composable
+private fun ChipIcon(icon: ImageVector) {
+    Icon(
+        imageVector = icon,
+        contentDescription = null,
+        modifier = Modifier.size(AssistChipDefaults.IconSize)
     )
 }
 

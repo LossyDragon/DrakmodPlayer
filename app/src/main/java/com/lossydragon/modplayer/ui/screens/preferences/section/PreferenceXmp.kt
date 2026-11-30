@@ -16,12 +16,13 @@ import com.lossydragon.modplayer.R
 import com.lossydragon.modplayer.ui.components.collectPref
 import com.lossydragon.modplayer.ui.components.rememberAppPreferences
 import com.lossydragon.modplayer.ui.components.segmentedRowColors
+import com.lossydragon.modplayer.ui.screens.preferences.components.ChoicePreference
 import com.lossydragon.modplayer.ui.screens.preferences.components.FlagItem
 import com.lossydragon.modplayer.ui.screens.preferences.components.MultiChoiceAlertDialog
 import com.lossydragon.modplayer.ui.screens.preferences.components.PreferenceItem
 import com.lossydragon.modplayer.ui.screens.preferences.components.PreferenceSection
 import com.lossydragon.modplayer.ui.screens.preferences.components.SettingsSlider
-import com.lossydragon.modplayer.ui.screens.preferences.components.SingleChoiceAlertDialog
+import com.lossydragon.modplayer.ui.screens.preferences.components.titleOf
 import com.lossydragon.modplayer.ui.theme.AppTheme
 import com.lossydragon.renderer.Player
 import com.lossydragon.renderer.ResamplerMode
@@ -50,26 +51,10 @@ private fun formatFlagsLabel(resources: Resources, flags: Int): String {
 }
 
 private val sampleRateOptions = persistentListOf(
-    PreferenceItem(
-        key = "8000",
-        title = R.string.pref_sample_item_8000,
-        description = R.string.pref_sample_item_8000_desc
-    ),
-    PreferenceItem(
-        key = "22050",
-        title = R.string.pref_sample_item_22050,
-        description = R.string.pref_sample_item_22050_desc
-    ),
-    PreferenceItem(
-        key = "44100",
-        title = R.string.pref_sample_item_44100,
-        description = R.string.pref_sample_item_44100_desc
-    ),
-    PreferenceItem(
-        key = "48000",
-        title = R.string.pref_sample_item_48000,
-        description = R.string.pref_sample_item_48000_desc
-    ),
+    PreferenceItem("8000", R.string.pref_sample_item_8000, R.string.pref_sample_item_8000_desc),
+    PreferenceItem("22050", R.string.pref_sample_item_22050, R.string.pref_sample_item_22050_desc),
+    PreferenceItem("44100", R.string.pref_sample_item_44100, R.string.pref_sample_item_44100_desc),
+    PreferenceItem("48000", R.string.pref_sample_item_48000, R.string.pref_sample_item_48000_desc),
 )
 
 private val flagItems = persistentListOf(
@@ -165,18 +150,6 @@ fun PreferenceXmp(
     val volume by prefs.collectPref(Player.DEFAULT_PLAYER_VOLUME) { getPlayerVolumeFlow() }
     val boost by prefs.collectPref(Player.DEFAULT_VOLUME_BOOST) { getVolumeBoostFlow() }
 
-    var isSampleRateShowing by remember { mutableStateOf(false) }
-    if (isSampleRateShowing) {
-        SingleChoiceAlertDialog(
-            selectedItemKey = sampleRate.toString(),
-            items = sampleRateOptions,
-            onItemSelected = { key ->
-                key?.toIntOrNull()?.let { scope.launch { prefs.setSampleRate(it) } }
-                isSampleRateShowing = false
-            },
-        )
-    }
-
     var isFlagsShowing by remember { mutableStateOf(false) }
     if (isFlagsShowing) {
         MultiChoiceAlertDialog(
@@ -187,18 +160,6 @@ fun PreferenceXmp(
                 isFlagsShowing = false
             },
             onDismiss = { isFlagsShowing = false }
-        )
-    }
-
-    var isInterpShowing by remember { mutableStateOf(false) }
-    if (isInterpShowing) {
-        SingleChoiceAlertDialog(
-            selectedItemKey = interp.toString(),
-            items = interpOptions,
-            onItemSelected = { key ->
-                key?.toIntOrNull()?.let { scope.launch { prefs.setInterpolationType(it) } }
-                isInterpShowing = false
-            },
         )
     }
 
@@ -222,21 +183,19 @@ fun PreferenceXmp(
     }
 
     PreferenceSection(
-        title = {
-            Text(
-                text = stringResource(R.string.pref_title_libxmp),
-                style = MaterialTheme.typography.headlineSmall
-            )
-        },
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        title = R.string.pref_title_libxmp,
         content = {
-            SettingsMenuLink(
-                title = { Text(text = stringResource(R.string.pref_sample_rate)) },
-                subtitle = { Text(text = stringResource(R.string.pref_sample_rate_desc)) },
-                action = { Text(text = stringResource(R.string.size_hz, sampleRate)) },
+            ChoicePreference(
+                title = R.string.pref_sample_rate,
+                subtitle = stringResource(R.string.pref_sample_rate_desc),
+                action = stringResource(R.string.size_hz, sampleRate),
+                items = sampleRateOptions,
+                selectedKey = sampleRate.toString(),
+                onSelected = { key ->
+                    key.toIntOrNull()?.let { scope.launch { prefs.setSampleRate(it) } }
+                },
                 colors = colors,
                 shapes = ListItemDefaults.segmentedShapes(0, 10),
-                onClick = { isSampleRateShowing = true }
             )
             SettingsMenuLink(
                 title = { Text(text = stringResource(R.string.pref_output_format)) },
@@ -246,16 +205,19 @@ fun PreferenceXmp(
                 shapes = ListItemDefaults.segmentedShapes(1, 10),
                 onClick = { showFormatDialog = true },
             )
-            SettingsMenuLink(
-                title = { Text(text = stringResource(R.string.pref_interpolation_type)) },
-                subtitle = { Text(text = stringResource(R.string.pref_interpolation_type_desc)) },
-                action = {
-                    val title = interpOptions.find { it.key == interp.toString() }?.title
-                    Text(text = stringResource(title ?: R.string.unknown))
+            ChoicePreference(
+                title = R.string.pref_interpolation_type,
+                subtitle = stringResource(R.string.pref_interpolation_type_desc),
+                action = stringResource(
+                    interpOptions.titleOf(interp.toString()) ?: R.string.unknown
+                ),
+                items = interpOptions,
+                selectedKey = interp.toString(),
+                onSelected = { key ->
+                    key.toIntOrNull()?.let { scope.launch { prefs.setInterpolationType(it) } }
                 },
                 colors = colors,
                 shapes = ListItemDefaults.segmentedShapes(2, 10),
-                onClick = { isInterpShowing = true }
             )
             SettingsMenuLink(
                 title = { Text(text = stringResource(R.string.pref_flags)) },

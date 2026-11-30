@@ -20,6 +20,7 @@ internal data class PreferenceItem(
 
 @Composable
 internal fun SingleChoiceAlertDialog(
+    @StringRes title: Int,
     selectedItemKey: String?,
     onItemSelected: (String?) -> Unit,
     items: ImmutableList<PreferenceItem>
@@ -28,7 +29,7 @@ internal fun SingleChoiceAlertDialog(
 
     AlertDialog(
         onDismissRequest = { onItemSelected(selectedItemKey) },
-        title = { Text(text = stringResource(R.string.dialog_title_single_choice)) },
+        title = { Text(text = stringResource(title)) },
         text = {
             Column {
                 items.forEach { sampleItem ->
@@ -92,6 +93,7 @@ private fun Preview() {
     AppTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
             SingleChoiceAlertDialog(
+                title = R.string.app_name,
                 selectedItemKey = "2",
                 onItemSelected = {},
                 items = persistentListOf(

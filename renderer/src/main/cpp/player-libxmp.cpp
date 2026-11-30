@@ -2,35 +2,21 @@
 // Created by Lossy on 6/10/2026.
 //
 
-#include "audio.h"
 #include "player-common.h"
 #include "player.h"
 #include "xmp.h"
 #include <algorithm>
-#include <android/log.h>
-#include <array>
-#include <atomic>
-#include <cerrno>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
-#include <jni.h>
 #include <memory>
 #include <mutex>
-#include <sys/stat.h>
-#include <unistd.h>
-#include <vector>
 
 constexpr const char* TAG = "Drakplayer (libxmp) JNI";
-#define LOG_DEBUG(...) __android_log_print(ANDROID_LOG_DEBUG, TAG, __VA_ARGS__)
-#define LOG_INFO(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
-#define LOG_WARN(...) __android_log_print(ANDROID_LOG_WARN, TAG, __VA_ARGS__)
-#define LOG_ERROR(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
 
-constexpr int MAX_BUFFER_SIZE = 1024;
 constexpr double C4_PERIOD = 428.0; // libxmp's mixer reference period
+static_assert(MAX_CHANNELS == XMP_MAX_CHANNELS, "the shared publish structs assume libxmp's channel limit");
 
 extern "C" double xmp_extra_c5spd(xmp_context ctx, int smp); // xmp-extras.c
 
@@ -150,10 +136,6 @@ static void destroy_context(XmpPlayerState& state) {
   state.initialized = false;
 }
 
-jboolean xmp_hasEnded(JNIEnv* env) {
-  return has_module_ended() ? JNI_TRUE : JNI_FALSE;
-}
-
 jboolean xmp_init(JNIEnv* env, jint rate, jint ms, jint mode, jint channels, jint api, jint flags) {
   LOG_INFO("init() called - rate: %d, ms: %d, tid: %d", rate, ms, gettid());
 
@@ -235,20 +217,10 @@ jboolean xmp_testFd(JNIEnv* env, jint fd, jobject modInfo) {
     LOG_INFO("testModuleFd() - valid module: '%s' (type: %s)", ti.name, ti.type);
 
     const ModuleCharset charset = charsetForFormat(ti.type);
-    jstring name = env->NewStringUTF(decodeModuleText(ti.name, charset).c_str());
-    jstring type = env->NewStringUTF(decodeModuleText(ti.type, charset).c_str());
-
-    if (!name || !type) {
+    if (!setModInfo(env, modInfo, decodeModuleText(ti.name, charset), decodeModuleText(ti.type, charset))) {
       LOG_ERROR("testModuleFd() - failed to create Java strings");
-      env->DeleteLocalRef(name);
-      env->DeleteLocalRef(type);
       return JNI_FALSE;
     }
-
-    env->SetObjectField(modInfo, g_modInfo.name, name);
-    env->SetObjectField(modInfo, g_modInfo.type, type);
-    env->DeleteLocalRef(name);
-    env->DeleteLocalRef(type);
 
     LOG_DEBUG("testModuleFd() - successfully populated modInfo");
   } else {
@@ -327,12 +299,7 @@ jint xmp_loadFd(JNIEnv* env, jint fd, jobject modInfo) {
   }
 
   const ModuleCharset charset = charsetForFormat(ti.type);
-  jstring name = env->NewStringUTF(decodeModuleText(ti.name, charset).c_str());
-  jstring type = env->NewStringUTF(decodeModuleText(ti.type, charset).c_str());
-  env->SetObjectField(modInfo, g_modInfo.name, name);
-  env->SetObjectField(modInfo, g_modInfo.type, type);
-  env->DeleteLocalRef(name);
-  env->DeleteLocalRef(type);
+  setModInfo(env, modInfo, decodeModuleText(ti.name, charset), decodeModuleText(ti.type, charset));
 
   rewind(file.get());
 
@@ -381,10 +348,6 @@ jint xmp_mute(JNIEnv* env, jint chn, jint status) {
   std::unique_lock<std::mutex> lock = state.lock();
   if (!state.ctx) return -1;
   return xmp_channel_mute(state.ctx, chn, status);
-}
-
-jint xmp_playAudio(JNIEnv* env) {
-  return play_audio();
 }
 
 jint xmp_releaseModule(JNIEnv* env) {
@@ -449,56 +412,14 @@ jint xmp_startPlayer(JNIEnv* env, jint rate, jint format) {
 }
 
 jobjectArray xmp_getFormats(JNIEnv* env) {
-  const char* const* list = xmp_get_format_list();
-  int num = 0;
-  while (list && list[num]) num++;
-
-  jclass stringClass = env->FindClass("java/lang/String");
-  jobjectArray result = env->NewObjectArray(num, stringClass, nullptr);
-  for (int i = 0; i < num; i++) {
-    jstring s = env->NewStringUTF(list[i]);
-    env->SetObjectArrayElement(result, i, s);
-    env->DeleteLocalRef(s);
-  }
-  env->DeleteLocalRef(stringClass);
-  return result;
-}
-
-void xmp_getAudioStats(JNIEnv* env, jobject info) {
-
-  struct AudioStats stats{};
-  get_audio_stats(&stats);
-
-  env->SetIntField(info, g_audioStats.xrunCount, stats.xrun_count);
-  env->SetIntField(info, g_audioStats.underrunCount, stats.underrun_count);
-  env->SetIntField(info, g_audioStats.framesPerBurst, stats.frames_per_burst);
-  env->SetIntField(info, g_audioStats.bufferCapacity, stats.buffer_capacity);
-  env->SetIntField(info, g_audioStats.bufferSize, stats.buffer_size);
-  env->SetIntField(info, g_audioStats.sampleRate, stats.sample_rate);
-
-  jstring apiStr = env->NewStringUTF(stats.audio_api ? stats.audio_api : "");
-  jstring modeStr = env->NewStringUTF(stats.sharing_mode ? stats.sharing_mode : "");
-  jstring perfStr = env->NewStringUTF(stats.perf_mode ? stats.perf_mode : "");
-  jstring formatStr = env->NewStringUTF(stats.audio_format ? stats.audio_format : "");
-
-  env->SetObjectField(info, g_audioStats.audioApi, apiStr);
-  env->SetObjectField(info, g_audioStats.sharingMode, modeStr);
-  env->SetObjectField(info, g_audioStats.perfMode, perfStr);
-  env->SetObjectField(info, g_audioStats.audioFormat, formatStr);
-
-  env->DeleteLocalRef(apiStr);
-  env->DeleteLocalRef(modeStr);
-  env->DeleteLocalRef(perfStr);
-  env->DeleteLocalRef(formatStr);
+  std::vector<std::string> items;
+  for (const char* const* list = xmp_get_format_list(); list && *list; list++) items.emplace_back(*list);
+  return toStringArray(env, items);
 }
 
 void xmp_getChannelData(JNIEnv* env, jobject channelInfo) {
   XmpPlayerState& state = XmpPlayerState::instance();
-
-  int chn = 0;
-  std::array<int, XMP_MAX_CHANNELS> lVol{}, lFinalVol{}, lPan{}, lIns{};
-  std::array<int, XMP_MAX_CHANNELS> lKey{}, lPeriod{}, lHoldVol{};
-  std::array<int, XMP_MAX_CHANNELS> lPosition{}, lPitchbend{}, lNote{}, lSample{};
+  ChannelData d;
 
   {
     std::unique_lock<std::mutex> lock = state.lock();
@@ -509,10 +430,10 @@ void xmp_getChannelData(JNIEnv* env, jobject channelInfo) {
 
     const xmp_module_info& mi = state.mi;
     const xmp_frame_info& fi = snap.fi;
-    chn = std::min<int>(mi.mod->chn, XMP_MAX_CHANNELS);
+    d.count = std::min<int>(mi.mod->chn, XMP_MAX_CHANNELS);
     const int vol_base = mi.vol_base > 0 ? mi.vol_base : 0x40;
 
-    for (int i = 0; i < chn; i++) {
+    for (int i = 0; i < d.count; i++) {
       const xmp_channel_info& ci = fi.channel_info[i];
 
       if (ci.event.vol > 0) state.hold_vol[i] = ci.event.vol * 0x40 / vol_base;
@@ -530,37 +451,21 @@ void xmp_getChannelData(JNIEnv* env, jobject channelInfo) {
         state.cur_vol[i] = ci.event.vol * 0x40 / vol_base;
       }
 
-      lVol[i] = state.cur_vol[i];
-      lHoldVol[i] = state.hold_vol[i];
-      lKey[i] = key;
-      lIns[i] = (ci.instrument == 0xff) ? -1 : ci.instrument; // -1 = no instrument, same as openmpt
-      lFinalVol[i] = ci.volume;
-      lPan[i] = ci.pan;
-      lPeriod[i] = static_cast<int>(ci.period) >> 8;
-      lPosition[i] = static_cast<int>(ci.position);
-      lPitchbend[i] = static_cast<int>(ci.pitchbend);
-      lNote[i] = static_cast<int>(ci.note);
-      lSample[i] = static_cast<int>(ci.sample);
+      d.volumes[i] = state.cur_vol[i];
+      d.holdVols[i] = state.hold_vol[i];
+      d.keys[i] = key;
+      d.instruments[i] = (ci.instrument == 0xff) ? -1 : ci.instrument; // -1 = no instrument, same as openmpt
+      d.finalVols[i] = ci.volume;
+      d.pans[i] = ci.pan;
+      d.periods[i] = static_cast<int>(ci.period) >> 8;
+      d.positions[i] = static_cast<int>(ci.position);
+      d.pitchbends[i] = static_cast<int>(ci.pitchbend);
+      d.notes[i] = static_cast<int>(ci.note);
+      d.samples[i] = static_cast<int>(ci.sample);
     }
   }
 
-  auto set = [&](jfieldID fid, const std::array<int, XMP_MAX_CHANNELS>& arr) {
-    auto obj = (jintArray)env->GetObjectField(channelInfo, fid);
-    if (obj) env->SetIntArrayRegion(obj, 0, chn, arr.data());
-    env->DeleteLocalRef(obj);
-  };
-
-  set(g_channelInfo.volumes, lVol);
-  set(g_channelInfo.finalVols, lFinalVol);
-  set(g_channelInfo.pans, lPan);
-  set(g_channelInfo.instruments, lIns);
-  set(g_channelInfo.keys, lKey);
-  set(g_channelInfo.periods, lPeriod);
-  set(g_channelInfo.holdVols, lHoldVol);
-  set(g_channelInfo.positions, lPosition);
-  set(g_channelInfo.pitchbends, lPitchbend);
-  set(g_channelInfo.notes, lNote);
-  set(g_channelInfo.samples, lSample);
+  publishChannelData(env, channelInfo, d);
 }
 
 void xmp_getFrameInfo(JNIEnv* env, jobject frameInfo) {
@@ -577,9 +482,7 @@ void xmp_getFrameInfo(JNIEnv* env, jobject frameInfo) {
   env->SetIntField(frameInfo, g_frameInfo.bpm, fi.bpm);
   env->SetIntField(frameInfo, g_frameInfo.time, fi.time);
   env->SetIntField(frameInfo, g_frameInfo.totalTime, fi.total_time);
-  env->SetIntField(frameInfo, g_frameInfo.frameTime, fi.frame_time);
   env->SetIntField(frameInfo, g_frameInfo.bufferSize, fi.buffer_size);
-  env->SetIntField(frameInfo, g_frameInfo.totalSize, fi.total_size);
   env->SetIntField(frameInfo, g_frameInfo.volume, fi.volume);
   env->SetIntField(frameInfo, g_frameInfo.loopCount, fi.loop_count);
   env->SetIntField(frameInfo, g_frameInfo.virtChannels, fi.virt_channels);
@@ -589,14 +492,8 @@ void xmp_getFrameInfo(JNIEnv* env, jobject frameInfo) {
 
 void xmp_getModVars(JNIEnv* env, jobject modVars) {
   XmpPlayerState& state = XmpPlayerState::instance();
-
-  std::string modName, modType, modComment;
-  int pat, trk, chn, ins, smp, spd, bpm, len, rst, gvl, numSeq;
-  struct SeqEntry {
-    int entryPoint, duration;
-  };
-  std::vector<SeqEntry> seqs;
-  std::vector<std::string> instrNames;
+  ModVarsData d;
+  d.engine = "libxmp";
 
   {
     std::unique_lock<std::mutex> lock = state.lock();
@@ -606,82 +503,29 @@ void xmp_getModVars(JNIEnv* env, jobject modVars) {
     }
     const xmp_module_info& mi = state.mi;
     const ModuleCharset charset = charsetForFormat(mi.mod->type);
-    modName = decodeModuleText(mi.mod->name, charset);
-    modType = decodeModuleText(mi.mod->type, charset);
-    modComment = decodeModuleText(mi.comment, charset);
-    pat = mi.mod->pat;
-    trk = mi.mod->trk;
-    chn = mi.mod->chn;
-    ins = mi.mod->ins;
-    smp = mi.mod->smp;
-    spd = mi.mod->spd;
-    bpm = mi.mod->bpm;
-    len = mi.mod->len;
-    rst = mi.mod->rst;
-    gvl = mi.mod->gvl;
-    numSeq = mi.num_sequences;
+    d.name = decodeModuleText(mi.mod->name, charset);
+    d.type = decodeModuleText(mi.mod->type, charset);
+    d.comment = decodeModuleText(mi.comment, charset);
+    d.pat = mi.mod->pat;
+    d.trk = mi.mod->trk;
+    d.chn = mi.mod->chn;
+    d.ins = mi.mod->ins;
+    d.smp = mi.mod->smp;
+    d.spd = mi.mod->spd;
+    d.bpm = mi.mod->bpm;
+    d.len = mi.mod->len;
+    d.rst = mi.mod->rst;
+    d.gvl = mi.mod->gvl;
+    d.numSequences = mi.num_sequences;
     if (mi.seq_data) {
-      seqs.reserve(numSeq);
-      for (int i = 0; i < numSeq; i++) seqs.push_back({mi.seq_data[i].entry_point, mi.seq_data[i].duration});
+      d.sequences.reserve(d.numSequences);
+      for (int i = 0; i < d.numSequences; i++) d.sequences.emplace_back(mi.seq_data[i].entry_point, mi.seq_data[i].duration);
     }
-    instrNames.reserve(ins);
-    for (int i = 0; i < ins; i++) {
-      std::array<char, 8> index{};
-      snprintf(index.data(), index.size(), "%02X ", i + 1);
-      instrNames.push_back(index.data() + decodeModuleText(mi.mod->xxi[i].name, charset));
-    }
+    d.instruments.reserve(d.ins);
+    for (int i = 0; i < d.ins; i++) d.instruments.push_back(indexedName(i + 1, decodeModuleText(mi.mod->xxi[i].name, charset)));
   }
 
-  jstring nameStr = env->NewStringUTF(modName.c_str());
-  jstring typeStr = env->NewStringUTF(modType.c_str());
-  jstring commentStr = env->NewStringUTF(modComment.c_str());
-
-  env->SetObjectField(modVars, g_modVars.name, nameStr);
-  env->SetObjectField(modVars, g_modVars.type, typeStr);
-  env->SetIntField(modVars, g_modVars.pat, pat);
-  env->SetIntField(modVars, g_modVars.trk, trk);
-  env->SetIntField(modVars, g_modVars.chn, chn);
-  env->SetIntField(modVars, g_modVars.ins, ins);
-  env->SetIntField(modVars, g_modVars.smp, smp);
-  env->SetIntField(modVars, g_modVars.spd, spd);
-  env->SetIntField(modVars, g_modVars.bpm, bpm);
-  env->SetIntField(modVars, g_modVars.len, len);
-  env->SetIntField(modVars, g_modVars.rst, rst);
-  env->SetIntField(modVars, g_modVars.gvl, gvl);
-  env->SetIntField(modVars, g_modVars.miNumSequences, numSeq);
-  env->SetObjectField(modVars, g_modVars.miComment, commentStr);
-
-  jclass seqCls = env->FindClass("com/lossydragon/renderer/model/Sequence");
-  jobjectArray seqArray = env->NewObjectArray((jsize)seqs.size(), seqCls, nullptr);
-  for (int i = 0; i < (int)seqs.size(); i++) {
-    jobject seqObj = env->AllocObject(seqCls);
-    env->SetIntField(seqObj, g_sequence.entryPoint, seqs[i].entryPoint);
-    env->SetIntField(seqObj, g_sequence.duration, seqs[i].duration);
-    env->SetObjectArrayElement(seqArray, i, seqObj);
-    env->DeleteLocalRef(seqObj);
-  }
-  env->SetObjectField(modVars, g_modVars.seqData, seqArray);
-
-  jclass stringClass = env->FindClass("java/lang/String");
-  jobjectArray insArray = env->NewObjectArray(ins, stringClass, nullptr);
-  for (int i = 0; i < ins; i++) {
-    jstring s = env->NewStringUTF(instrNames[i].c_str());
-    env->SetObjectArrayElement(insArray, i, s);
-    env->DeleteLocalRef(s);
-  }
-  env->SetObjectField(modVars, g_modVars.instruments, insArray);
-
-  jstring renderingStr = env->NewStringUTF("libxmp");
-  env->SetObjectField(modVars, g_modVars.renderingEngine, renderingStr);
-
-  env->DeleteLocalRef(nameStr);
-  env->DeleteLocalRef(typeStr);
-  env->DeleteLocalRef(commentStr);
-  env->DeleteLocalRef(seqArray);
-  env->DeleteLocalRef(seqCls);
-  env->DeleteLocalRef(insArray);
-  env->DeleteLocalRef(stringClass);
-  env->DeleteLocalRef(renderingStr);
+  publishModVars(env, modVars, d);
 }
 
 // An effect slot is empty only when both type and parameter are zero: type 0 is
@@ -700,14 +544,7 @@ static void packEffect(uint8_t type, uint8_t parm, jbyte& outType, jbyte& outPar
 void xmp_getPatternRow(JNIEnv* env, jint pat, jint row, jbyteArray rowNotes, jbyteArray rowInstruments, jbyteArray rowFxType, jbyteArray rowFxParm, jbyteArray rowFx2Type, jbyteArray rowFx2Parm) {
   if (!rowNotes || !rowInstruments || !rowFxType || !rowFxParm || !rowFx2Type || !rowFx2Parm) return;
   XmpPlayerState& state = XmpPlayerState::instance();
-
-  int chn = 0;
-  std::array<jbyte, XMP_MAX_CHANNELS> row_note{};
-  std::array<jbyte, XMP_MAX_CHANNELS> row_ins{};
-  std::array<jbyte, XMP_MAX_CHANNELS> row_fxt{};
-  std::array<jbyte, XMP_MAX_CHANNELS> row_fxp{};
-  std::array<jbyte, XMP_MAX_CHANNELS> row_f2t{};
-  std::array<jbyte, XMP_MAX_CHANNELS> row_f2p{};
+  PatternRow d;
 
   {
     std::unique_lock<std::mutex> lock = state.lock();
@@ -719,29 +556,24 @@ void xmp_getPatternRow(JNIEnv* env, jint pat, jint row, jbyteArray rowNotes, jby
     const xmp_pattern* xxp = mi.mod->xxp[pat];
     if (!xxp || row >= xxp->rows) return;
 
-    chn = std::min<int>(mi.mod->chn, XMP_MAX_CHANNELS);
+    d.count = std::min<int>(mi.mod->chn, XMP_MAX_CHANNELS);
 
-    for (int i = 0; i < chn; i++) {
+    for (int i = 0; i < d.count; i++) {
       const xmp_track* xxt = mi.mod->xxt[xxp->index[i]];
       if (!xxt || row >= xxt->rows) continue;
       const xmp_event& e = xxt->event[row];
 
-      row_note[i] = static_cast<jbyte>(e.note);
-      row_ins[i] = static_cast<jbyte>(e.ins);
-      packEffect(e.fxt, e.fxp, row_fxt[i], row_fxp[i]);
-      packEffect(e.f2t, e.f2p, row_f2t[i], row_f2p[i]);
+      d.notes[i] = static_cast<jbyte>(e.note);
+      d.instruments[i] = static_cast<jbyte>(e.ins);
+      packEffect(e.fxt, e.fxp, d.fxType[i], d.fxParam[i]);
+      packEffect(e.f2t, e.f2p, d.fx2Type[i], d.fx2Param[i]);
     }
   }
 
-  env->SetByteArrayRegion(rowNotes, 0, chn, row_note.data());
-  env->SetByteArrayRegion(rowInstruments, 0, chn, row_ins.data());
-  env->SetByteArrayRegion(rowFxType, 0, chn, row_fxt.data());
-  env->SetByteArrayRegion(rowFxParm, 0, chn, row_fxp.data());
-  env->SetByteArrayRegion(rowFx2Type, 0, chn, row_f2t.data());
-  env->SetByteArrayRegion(rowFx2Parm, 0, chn, row_f2p.data());
+  publishPatternRow(env, d, rowNotes, rowInstruments, rowFxType, rowFxParm, rowFx2Type, rowFx2Parm);
 }
 
-void xmp_getSampleData(JNIEnv* env, jboolean trigger, jint ins, jint key, jint period, jint chn, jint width, jbyteArray buffer) {
+void xmp_getSampleData(JNIEnv* env, jint chn, jint width, jbyteArray buffer) {
   if (!buffer) return;
   width = std::min(width, MAX_BUFFER_SIZE);
   if (width <= 0) return;

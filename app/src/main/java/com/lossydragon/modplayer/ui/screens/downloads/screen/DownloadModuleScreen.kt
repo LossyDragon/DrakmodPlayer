@@ -27,7 +27,6 @@ import com.lossydragon.modplayer.ui.screens.downloads.DownloadsViewModel
 import com.lossydragon.modplayer.ui.screens.downloads.ModuleResultState
 import com.lossydragon.modplayer.ui.screens.downloads.components.ModuleDetailLayout
 import com.lossydragon.modplayer.ui.theme.AppTheme
-import com.lossydragon.modplayer.util.UiText
 import com.lossydragon.modplayer.util.asString
 import com.lossydragon.modplayer.util.shareLink
 
@@ -336,11 +335,6 @@ private class DownloadModulePreviewParameter : PreviewParameterProvider<ModuleRe
         ModuleResultState(result = sampleModule, moduleExists = true),
         ModuleResultState(result = sampleModule, downloadStatus = DownloadStatus.Loading),
         ModuleResultState(result = sampleModule, downloadStatus = DownloadStatus.Progress(66f)),
-        ModuleResultState(result = sampleModule, downloadStatus = DownloadStatus.Success),
-        ModuleResultState(
-            result = sampleModule,
-            downloadStatus = DownloadStatus.Error(UiText.Raw("Download failed")),
-        ),
         ModuleResultState(softError = "Could not fetch module."),
     )
 }

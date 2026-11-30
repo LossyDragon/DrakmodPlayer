@@ -16,9 +16,7 @@ data class FrameInfo(
     val bpm: Int = 0,   /* Current bpm */
     val time: Int = 0,  /* Current module time in ms */
     val totalTime: Int = 0, /* Estimated replay time in ms*/
-    val frameTime: Int = 0, /* Frame replay time in us */
     val bufferSize: Int = 0,    /* Used buffer size */
-    val totalSize: Int = 0, /* Total buffer size */
     val volume: Int = 0,    /* Current master volume */
     val loopCount: Int = 0, /* Loop counter */
     val virtChannels: Int = 0,  /* Number of virtual channels */

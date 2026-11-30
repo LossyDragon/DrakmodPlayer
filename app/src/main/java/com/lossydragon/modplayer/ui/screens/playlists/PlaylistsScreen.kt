@@ -38,6 +38,7 @@ import com.lossydragon.modplayer.ui.components.MessageBox
 import com.lossydragon.modplayer.ui.components.PlayFloatingToolbar
 import com.lossydragon.modplayer.ui.components.ProgressbarIndicator
 import com.lossydragon.modplayer.ui.components.SegmentedListSpacing
+import com.lossydragon.modplayer.ui.components.previewModules
 import com.lossydragon.modplayer.ui.screens.playlists.components.NewPlaylistDialog
 import com.lossydragon.modplayer.ui.screens.playlists.components.PlaylistEntryItem
 import com.lossydragon.modplayer.ui.screens.playlists.components.PlaylistListItem
@@ -45,6 +46,7 @@ import com.lossydragon.modplayer.ui.theme.AppTheme
 import com.lossydragon.modplayer.util.asString
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import sh.calvin.reorderable.ReorderableItem
@@ -135,6 +137,14 @@ fun NavPlaylists(
                 LaunchedEffect(key.playlistId) {
                     playlistsViewModel.selectPlaylist(key.playlistId)
                 }
+                val play = { startAt: Int, shuffle: Boolean ->
+                    playerViewModel.playAll(
+                        files = playlistsState.entries,
+                        startAt = startAt,
+                        isShuffle = shuffle,
+                    )
+                    onNavigateToPlayer()
+                }
                 PlaylistEntriesScreen(
                     modifier = modifier,
                     playlistName = key.playlistName,
@@ -142,30 +152,10 @@ fun NavPlaylists(
                     onBack = { backStack.removeLastOrNull() },
                     onDismissError = playlistsViewModel::dismissError,
                     onPlayEntry = { file ->
-                        val entries = playlistsState.entries
-                        playerViewModel.playAll(
-                            files = entries,
-                            startAt = entries.indexOf(file).coerceAtLeast(0),
-                            isShuffle = false,
-                        )
-                        onNavigateToPlayer()
+                        play(playlistsState.entries.indexOf(file).coerceAtLeast(0), false)
                     },
-                    onPlayAll = {
-                        playerViewModel.playAll(
-                            files = playlistsState.entries,
-                            startAt = 0,
-                            isShuffle = false,
-                        )
-                        onNavigateToPlayer()
-                    },
-                    onShuffle = {
-                        playerViewModel.playAll(
-                            files = playlistsState.entries,
-                            startAt = 0,
-                            isShuffle = true,
-                        )
-                        onNavigateToPlayer()
-                    },
+                    onPlayAll = { play(0, false) },
+                    onShuffle = { play(0, true) },
                     onRemoveEntry = playlistsViewModel::removeFromPlaylist,
                     onReorderEntry = playlistsViewModel::reorderEntry,
                 )
@@ -233,12 +223,8 @@ private fun PlaylistListScreen(
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
         onResult = { uri ->
-            if (uri == null) {
-                val text = resource.getString(R.string.snack_import_cancelled)
-                showSnackBar(text)
-                return@rememberLauncherForActivityResult
-            }
-            onImport(uri)
+            uri?.let(onImport)
+                ?: showSnackBar(resource.getString(R.string.snack_import_cancelled))
         }
     )
 
@@ -246,12 +232,8 @@ private fun PlaylistListScreen(
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
         onResult = { uri ->
-            if (uri == null) {
-                val text = resource.getString(R.string.snack_export_cancelled)
-                showSnackBar(text)
-                return@rememberLauncherForActivityResult
-            }
-            onExport(uri)
+            uri?.let(onExport)
+                ?: showSnackBar(resource.getString(R.string.snack_export_cancelled))
         }
     )
 
@@ -280,7 +262,10 @@ private fun PlaylistListScreen(
                         DropdownMenuItem(
                             text = { Text(text = stringResource(R.string.fab_import_playlists)) },
                             leadingIcon = {
-                                Icon(imageVector = Icons.Default.Download, contentDescription = null)
+                                Icon(
+                                    imageVector = Icons.Default.Download,
+                                    contentDescription = null
+                                )
                             },
                             onClick = {
                                 isMenuExpanded = false
@@ -322,12 +307,10 @@ private fun PlaylistListScreen(
             targetState = state.isLoading,
             content = { isLoading ->
                 when {
-                    isLoading -> Box(
+                    isLoading -> ProgressbarIndicator(
                         modifier = Modifier
                             .padding(padding)
                             .fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                        content = { ProgressbarIndicator() }
                     )
 
                     state.playlists.isEmpty() -> MessageBox(
@@ -448,11 +431,7 @@ private fun PlaylistEntriesScreen(
                 )
         ) {
             when {
-                state.isLoading -> Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                    content = { ProgressbarIndicator() }
-                )
+                state.isLoading -> ProgressbarIndicator(modifier = Modifier.fillMaxSize())
 
                 state.error != null -> MessageBox(
                     text = state.error,
@@ -537,57 +516,8 @@ private val samplePlaylists = persistentListOf(
     ),
 )
 
-private val sampleEntries = persistentListOf(
-    ModuleEntity(
-        filePath = "content://preview/1",
-        filename = "alpharapii.mod",
-        fileExtension = "mod",
-        fileSize = 45_678L,
-        moduleName = "alpharapii",
-        moduleType = "Amiga Protracker/Compatible",
-    ),
-    ModuleEntity(
-        filePath = "content://preview/2",
-        filename = "aegis_-_beneath_the_fallen_stars.it",
-        fileExtension = "it",
-        fileSize = 1_820_792L,
-        moduleName = "Beneath the Fallen Stars",
-        moduleType = "Impulse Tracker",
-    ),
-    ModuleEntity(
-        filePath = "content://preview/3",
-        filename = "ballada-remix.mod",
-        fileExtension = "mod",
-        fileSize = 22_334L,
-        moduleName = "ballada-remix",
-        moduleType = "Amiga Protracker/Compatible",
-    ),
-    ModuleEntity(
-        filePath = "content://preview/4",
-        filename = "KRAKEN.IT",
-        fileExtension = "it",
-        fileSize = 312_456L,
-        moduleName = "Kraken of the Sea",
-        moduleType = "Impulse Tracker",
-    ),
-    ModuleEntity(
-        filePath = "content://preview/5",
-        filename = "SONG0.S3M",
-        fileExtension = "s3m",
-        fileSize = 98_123L,
-        moduleName = "Escape",
-        moduleType = "Scream Tracker 3",
-    ),
-    // Same file twice: keys must still be unique.
-    ModuleEntity(
-        filePath = "content://preview/1",
-        filename = "alpharapii.mod",
-        fileExtension = "mod",
-        fileSize = 45_678L,
-        moduleName = "alpharapii",
-        moduleType = "Amiga Protracker/Compatible",
-    ),
-)
+// Same file twice: keys must still be unique.
+private val sampleEntries = (previewModules + previewModules[0]).toPersistentList()
 
 private data class PlaylistPreviewState(
     val playlistsState: PlaylistsUiState,

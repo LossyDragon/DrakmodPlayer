@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import com.lossydragon.modplayer.R
-import com.lossydragon.modplayer.db.entity.ModuleEntity
 import com.lossydragon.modplayer.player.PlaybackStatus
 import com.lossydragon.modplayer.player.PlayerUiState
 import com.lossydragon.modplayer.player.PlayerView
@@ -30,11 +29,11 @@ import com.lossydragon.modplayer.ui.activityViewModel
 import com.lossydragon.modplayer.ui.components.AppSnackbarHostState
 import com.lossydragon.modplayer.ui.components.BackButton
 import com.lossydragon.modplayer.ui.components.PlayerErrorEffect
+import com.lossydragon.modplayer.ui.components.previewModules
 import com.lossydragon.modplayer.ui.screens.player.components.ChipList
 import com.lossydragon.modplayer.ui.screens.player.components.DurationsSheet
 import com.lossydragon.modplayer.ui.screens.player.components.PatternInfoRow
 import com.lossydragon.modplayer.ui.screens.player.components.PlaybackProgress
-import com.lossydragon.modplayer.ui.screens.player.components.PlayerBottomAppBar
 import com.lossydragon.modplayer.ui.screens.player.components.QueueSheet
 import com.lossydragon.modplayer.ui.screens.player.components.TransportRow
 import com.lossydragon.modplayer.ui.screens.player.components.views.ChannelView
@@ -385,9 +384,18 @@ private fun PlayerScreenContent(
             )
         },
         bottomBar = {
-            PlayerBottomAppBar(
-                contentPadding = PaddingValues(bottom = 8.dp),
-                content = {
+            // Height-less BottomAppBar
+            Surface(
+                color = BottomAppBarDefaults.containerColor,
+                tonalElevation = BottomAppBarDefaults.ContainerElevation,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
+                        .padding(bottom = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     HorizontalDivider(modifier = Modifier.fillMaxWidth())
                     PatternInfoRow(frameInfo = frameInfo)
                     PlaybackProgress(
@@ -421,7 +429,7 @@ private fun PlayerScreenContent(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                 }
-            )
+            }
         },
         content = { contentPadding ->
             val isPlaying = state.status == PlaybackStatus.PLAYING &&
@@ -505,17 +513,7 @@ private fun PlayerAlertDialog(
  * Preview *
  ***********/
 
-private val previewQueue = Array(10) {
-    val number = it + 1
-    ModuleEntity(
-        filePath = "content://preview/$number",
-        filename = "a_journey_into_sound.far",
-        fileExtension = "far",
-        fileSize = 123456L,
-        moduleName = "A Journey Into Sound",
-        moduleType = "Farandole Composer",
-    )
-}.toPersistentList()
+private val previewQueue = previewModules
 
 private val previewSequences = List(3) { Sequence(entryPoint = 0, duration = 237_000) }
     .toPersistentList()

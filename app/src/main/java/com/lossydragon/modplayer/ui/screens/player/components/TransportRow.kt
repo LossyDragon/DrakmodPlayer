@@ -1,5 +1,6 @@
 package com.lossydragon.modplayer.ui.screens.player.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.*
 import androidx.compose.material.icons.automirrored.filled.*
@@ -7,6 +8,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.*
 import androidx.compose.ui.tooling.preview.*
 import androidx.compose.ui.unit.*
@@ -33,69 +35,51 @@ internal fun TransportRow(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(
-            onClick = onStop,
-            content = {
-                Icon(
-                    imageVector = Icons.Default.Stop,
-                    contentDescription = stringResource(R.string.desc_stop_button),
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        )
-
-        IconButton(
-            onClick = onPrev,
-            enabled = hasPrev,
-            content = {
-                Icon(
-                    imageVector = Icons.Default.SkipPrevious,
-                    contentDescription = stringResource(R.string.desc_previous),
-                    modifier = Modifier.size(32.dp),
-                )
-            }
-        )
+        TransportButton(Icons.Default.Stop, R.string.desc_stop_button, 24.dp, onStop)
+        TransportButton(Icons.Default.SkipPrevious, R.string.desc_previous, 32.dp, onPrev, hasPrev)
 
         FloatingActionButton(
             onClick = onPlayPause,
             content = {
-                if (status == PlaybackStatus.PLAYING) {
-                    Icon(
-                        imageVector = Icons.Default.Pause,
-                        contentDescription = stringResource(R.string.desc_pause),
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = stringResource(R.string.play),
-                    )
-                }
-            }
-        )
-
-        IconButton(
-            onClick = onNext,
-            enabled = hasNext,
-            content = {
+                val playing = status == PlaybackStatus.PLAYING
                 Icon(
-                    imageVector = Icons.Default.SkipNext,
-                    contentDescription = stringResource(R.string.desc_next),
-                    modifier = Modifier.size(32.dp),
+                    imageVector = if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = stringResource(
+                        if (playing) R.string.desc_pause else R.string.play
+                    ),
                 )
             }
         )
 
-        IconButton(
-            onClick = onQueueSheet,
-            content = {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                    contentDescription = stringResource(R.string.desc_open_queue),
-                    modifier = Modifier.size(24.dp),
-                )
-            }
+        TransportButton(Icons.Default.SkipNext, R.string.desc_next, 32.dp, onNext, hasNext)
+        TransportButton(
+            icon = Icons.AutoMirrored.Filled.QueueMusic,
+            description = R.string.desc_open_queue,
+            size = 24.dp,
+            onClick = onQueueSheet
         )
     }
+}
+
+@Composable
+private fun TransportButton(
+    icon: ImageVector,
+    @StringRes description: Int,
+    size: Dp,
+    onClick: () -> Unit,
+    enabled: Boolean = true
+) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        content = {
+            Icon(
+                imageVector = icon,
+                contentDescription = stringResource(description),
+                modifier = Modifier.size(size),
+            )
+        }
+    )
 }
 
 @Preview

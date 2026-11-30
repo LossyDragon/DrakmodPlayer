@@ -6,15 +6,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.res.*
 import androidx.compose.ui.tooling.preview.*
 import androidx.compose.ui.unit.*
-import com.alorma.compose.settings.ui.expressive.SettingsMenuLink
 import com.alorma.compose.settings.ui.expressive.SettingsSwitch
 import com.lossydragon.modplayer.R
 import com.lossydragon.modplayer.ui.components.collectPref
 import com.lossydragon.modplayer.ui.components.rememberAppPreferences
 import com.lossydragon.modplayer.ui.components.segmentedRowColors
+import com.lossydragon.modplayer.ui.screens.preferences.components.ChoicePreference
 import com.lossydragon.modplayer.ui.screens.preferences.components.PreferenceItem
 import com.lossydragon.modplayer.ui.screens.preferences.components.PreferenceSection
-import com.lossydragon.modplayer.ui.screens.preferences.components.SingleChoiceAlertDialog
+import com.lossydragon.modplayer.ui.screens.preferences.components.titleOf
 import com.lossydragon.modplayer.ui.theme.AppTheme
 import com.lossydragon.renderer.RenderingBackend
 import kotlinx.collections.immutable.persistentListOf
@@ -46,43 +46,25 @@ fun PreferencePlayer(
         getRenderingBackendFlow()
     }
 
-    var isBackendShowing by remember { mutableStateOf(false) }
-    if (isBackendShowing) {
-        SingleChoiceAlertDialog(
-            selectedItemKey = renderingBackend.id.toString(),
-            items = backendOptions,
-            onItemSelected = { key ->
-                key?.toIntOrNull()
-                    ?.let(RenderingBackend::fromId)
-                    ?.let { scope.launch { prefs.setRenderingBackend(it) } }
-                isBackendShowing = false
-            },
-        )
-    }
-
     PreferenceSection(
-        title = {
-            Text(
-                text = stringResource(R.string.pref_title_player),
-                style = MaterialTheme.typography.headlineSmall
-            )
-        },
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        title = R.string.pref_title_player,
         content = {
-            SettingsMenuLink(
-                title = { Text(text = stringResource(R.string.pref_backend)) },
-                subtitle = { Text(text = stringResource(R.string.pref_backend_desc)) },
-                action = {
-                    val id = when (renderingBackend) {
-                        RenderingBackend.OPENMPT -> R.string.pref_backend_libopenmpt
-                        RenderingBackend.LIBXMP -> R.string.pref_backend_libxmp
-                        else -> R.string.pref_backend_invalid
-                    }
-                    Text(text = stringResource(id))
+            ChoicePreference(
+                title = R.string.pref_backend,
+                subtitle = stringResource(R.string.pref_backend_desc),
+                action = stringResource(
+                    backendOptions.titleOf(renderingBackend.id.toString())
+                        ?: R.string.pref_backend_invalid
+                ),
+                items = backendOptions,
+                selectedKey = renderingBackend.id.toString(),
+                onSelected = { key ->
+                    key.toIntOrNull()
+                        ?.let(RenderingBackend::fromId)
+                        ?.let { scope.launch { prefs.setRenderingBackend(it) } }
                 },
                 colors = colors,
                 shapes = ListItemDefaults.segmentedShapes(0, 3),
-                onClick = { isBackendShowing = true }
             )
             SettingsSwitch(
                 title = { Text(text = stringResource(R.string.pref_auto_resume)) },

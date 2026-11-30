@@ -38,13 +38,7 @@ fun PreferenceDownloads(colors: ListItemColors) {
     }
 
     PreferenceSection(
-        title = {
-            Text(
-                text = stringResource(R.string.pref_title_downloads),
-                style = MaterialTheme.typography.headlineSmall
-            )
-        },
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        title = R.string.pref_title_downloads,
         content = {
             SettingsMenuLink(
                 title = { Text(text = stringResource(R.string.pref_api_key)) },

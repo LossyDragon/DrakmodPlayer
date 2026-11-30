@@ -23,9 +23,10 @@ import com.lossydragon.modplayer.db.AppPreferences
 import com.lossydragon.modplayer.ui.components.collectPref
 import com.lossydragon.modplayer.ui.components.rememberAppPreferences
 import com.lossydragon.modplayer.ui.components.segmentedRowColors
+import com.lossydragon.modplayer.ui.screens.preferences.components.ChoicePreference
 import com.lossydragon.modplayer.ui.screens.preferences.components.PreferenceItem
 import com.lossydragon.modplayer.ui.screens.preferences.components.PreferenceSection
-import com.lossydragon.modplayer.ui.screens.preferences.components.SingleChoiceAlertDialog
+import com.lossydragon.modplayer.ui.screens.preferences.components.titleOf
 import com.lossydragon.modplayer.ui.theme.AppTheme
 import com.lossydragon.modplayer.ui.theme.paletteStyleOf
 import com.lossydragon.modplayer.ui.theme.seed
@@ -119,34 +120,6 @@ fun PreferenceInterface(
     }.collectAsStateWithLifecycle(seed)
 
     val mode by prefs.collectPref(AppPreferences.DEFAULT_THEME_MODE) { getAppThemeModeFlow() }
-
-    var isThemeModeShowing by remember { mutableStateOf(false) }
-    if (isThemeModeShowing) {
-        SingleChoiceAlertDialog(
-            selectedItemKey = mode,
-            items = modeItems,
-            onItemSelected = { key ->
-                key?.let {
-                    scope.launch { prefs.setAppThemeMode(it) }
-                }
-                isThemeModeShowing = false
-            },
-        )
-    }
-
-    var isThemeStyleShowing by remember { mutableStateOf(false) }
-    if (isThemeStyleShowing) {
-        SingleChoiceAlertDialog(
-            selectedItemKey = style.name,
-            items = styleItems,
-            onItemSelected = { key ->
-                key?.let {
-                    scope.launch { prefs.setAppThemeStyle(it) }
-                }
-                isThemeStyleShowing = false
-            },
-        )
-    }
 
     val controller = rememberColorPickerController()
 
@@ -244,33 +217,25 @@ fun PreferenceInterface(
     }
 
     PreferenceSection(
-        title = {
-            Text(
-                text = stringResource(R.string.pref_title_interface),
-                style = MaterialTheme.typography.headlineSmall
-            )
-        },
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        title = R.string.pref_title_interface,
         content = {
-            SettingsMenuLink(
-                title = { Text(text = stringResource(R.string.pref_theme_mode)) },
-                subtitle = {
-                    val title = modeItems.find { it.key == mode }?.title
-                    Text(text = title?.let { stringResource(it) } ?: mode)
-                },
+            ChoicePreference(
+                title = R.string.pref_theme_mode,
+                subtitle = modeItems.titleOf(mode)?.let { stringResource(it) } ?: mode,
+                items = modeItems,
+                selectedKey = mode,
+                onSelected = { scope.launch { prefs.setAppThemeMode(it) } },
                 colors = colors,
                 shapes = ListItemDefaults.segmentedShapes(0, 4),
-                onClick = { isThemeModeShowing = true }
             )
-            SettingsMenuLink(
-                title = { Text(text = stringResource(R.string.pref_scheme_style)) },
-                subtitle = {
-                    val title = styleItems.find { it.key == style.name }?.title
-                    Text(text = title?.let { stringResource(it) } ?: style.name)
-                },
+            ChoicePreference(
+                title = R.string.pref_scheme_style,
+                subtitle = styleItems.titleOf(style.name)?.let { stringResource(it) } ?: style.name,
+                items = styleItems,
+                selectedKey = style.name,
+                onSelected = { scope.launch { prefs.setAppThemeStyle(it) } },
                 colors = colors,
                 shapes = ListItemDefaults.segmentedShapes(1, 4),
-                onClick = { isThemeStyleShowing = true }
             )
             SettingsMenuLink(
                 title = { Text(text = stringResource(R.string.pref_theme_color)) },

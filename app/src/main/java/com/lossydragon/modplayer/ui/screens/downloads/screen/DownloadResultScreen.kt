@@ -26,20 +26,14 @@ import com.lossydragon.modplayer.ui.components.MessageBox
 import com.lossydragon.modplayer.ui.components.SegmentedListSpacing
 import com.lossydragon.modplayer.ui.screens.downloads.DownloadSearchState
 import com.lossydragon.modplayer.ui.screens.downloads.DownloadsViewModel
+import com.lossydragon.modplayer.ui.screens.downloads.ResultRequest
 import com.lossydragon.modplayer.ui.screens.downloads.SearchResultType
-import com.lossydragon.modplayer.ui.screens.downloads.SearchType
 import com.lossydragon.modplayer.ui.screens.downloads.components.DownloadListItem
 import com.lossydragon.modplayer.ui.theme.AppTheme
 import com.lossydragon.modplayer.util.UiText
 import com.lossydragon.modplayer.util.asString
 import com.lossydragon.modplayer.util.sizeKb
 import kotlinx.coroutines.flow.flowOf
-
-/** What a results screen lists; each one is its own nav entry. */
-sealed interface ResultRequest {
-    data class Search(val query: String, val type: SearchType) : ResultRequest
-    data class Artist(val id: Int, val alias: String) : ResultRequest
-}
 
 @Composable
 internal fun DownloadResultScreen(
@@ -54,17 +48,7 @@ internal fun DownloadResultScreen(
     val pagingItems = viewModel.pagingData.collectAsLazyPagingItems()
 
     // The ViewModel ignores a repeat of its current command, so re-entry keeps the loaded pages.
-    LaunchedEffect(request) {
-        when (request) {
-            is ResultRequest.Search -> if (request.type == SearchType.ARTIST) {
-                viewModel.searchArtist(request.query)
-            } else {
-                viewModel.searchFileOrTitle(request.query)
-            }
-
-            is ResultRequest.Artist -> viewModel.getArtistById(request.id, request.alias)
-        }
-    }
+    LaunchedEffect(request) { viewModel.search(request) }
 
     DownloadScreenContent(
         modifier = modifier,

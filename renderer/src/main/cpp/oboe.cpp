@@ -1,5 +1,5 @@
 #include "audio.h"
-#include <android/log.h>
+#include "log.h"
 #include <atomic>
 #include <cstring>
 #include <memory>
@@ -9,9 +9,6 @@
 #include <time.h>
 
 #define TAG "DrakPlayer Oboe"
-#define LOG_INFO(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
-#define LOG_WARN(...) __android_log_print(ANDROID_LOG_WARN, TAG, __VA_ARGS__)
-#define LOG_ERROR(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
 
 #define lock() pthread_mutex_lock(&mutex)
 #define unlock() pthread_mutex_unlock(&mutex)
@@ -19,6 +16,10 @@
 // mirror XMP_FORMAT_MONO / XMP_FORMAT_32BIT without pulling xmp.h into the audio layer
 constexpr int FORMAT_MONO = 1 << 2;
 constexpr int FORMAT_32BIT = 1 << 3;
+
+static const char* apiName(oboe::AudioApi api) {
+  return api == oboe::AudioApi::AAudio ? "AAudio" : api == oboe::AudioApi::OpenSLES ? "OpenSL ES" : "Unknown";
+}
 
 // true = callback calls the render callback; false = output silence
 static std::atomic<bool> playing(false);
@@ -134,10 +135,6 @@ void set_playing(int val) {
   }
 }
 
-int is_playing() {
-  return playing.load(std::memory_order_seq_cst) ? 1 : 0;
-}
-
 int pause_render() {
   bool was = playing.exchange(false, std::memory_order_seq_cst);
   wait_for_callback();
@@ -206,29 +203,13 @@ static int oboe_open(int sample_rate, int performance_mode, int channel_count, i
 
   oboe::AudioStreamBuilder builder;
 
-  const auto pMode = [&]() -> oboe::PerformanceMode {
-    switch (performance_mode) {
-      case 1:
-        return oboe::PerformanceMode::None;
-      case 2:
-        return oboe::PerformanceMode::PowerSaving;
-      default:
-        return oboe::PerformanceMode::LowLatency;
-    }
-  }();
+  const auto pMode = performance_mode == 1   ? oboe::PerformanceMode::None
+                     : performance_mode == 2 ? oboe::PerformanceMode::PowerSaving
+                                             : oboe::PerformanceMode::LowLatency;
 
   const auto cCount = (channel_count == 1) ? oboe::ChannelCount::Mono : oboe::ChannelCount::Stereo;
 
-  const auto aApi = [&]() -> oboe::AudioApi {
-    switch (audio_api) {
-      case 1:
-        return oboe::AudioApi::AAudio;
-      case 2:
-        return oboe::AudioApi::OpenSLES;
-      default:
-        return oboe::AudioApi::Unspecified;
-    }
-  }();
+  const auto aApi = audio_api == 1 ? oboe::AudioApi::AAudio : audio_api == 2 ? oboe::AudioApi::OpenSLES : oboe::AudioApi::Unspecified;
 
   const auto oboeFormat = (format_flags & FORMAT_32BIT) ? oboe::AudioFormat::I32 : oboe::AudioFormat::I16;
 
@@ -274,19 +255,7 @@ static int oboe_open(int sample_rate, int performance_mode, int channel_count, i
     sharingMode,
     actual_channels);
 
-  const char* apiName;
-  switch (stream->getAudioApi()) {
-    case oboe::AudioApi::AAudio:
-      apiName = "AAudio";
-      break;
-    case oboe::AudioApi::OpenSLES:
-      apiName = "OpenSL ES";
-      break;
-    default:
-      apiName = "Unknown";
-      break;
-  }
-  LOG_INFO("Audio API: %s", apiName);
+  LOG_INFO("Audio API: %s", apiName(stream->getAudioApi()));
 
   return stream->getSampleRate();
 }
@@ -337,10 +306,6 @@ int open_audio(int rate, int buffer_ms, int performance_mode, int channel_count,
   return actual_rate;
 }
 
-int play_audio() {
-  return restart_audio();
-}
-
 int restart_audio() {
   lock();
 
@@ -369,20 +334,6 @@ int restart_audio() {
   return 0;
 }
 
-int stop_audio() {
-  lock();
-
-  if (!audio_stream) {
-    unlock();
-    return -1;
-  }
-
-  oboe::Result result = audio_stream->requestStop();
-  unlock();
-
-  return result == oboe::Result::OK ? 0 : -1;
-}
-
 int get_audio_stats(struct AudioStats* stats) {
   if (!stats) return -1;
 
@@ -402,50 +353,12 @@ int get_audio_stats(struct AudioStats* stats) {
   auto xRunResult = stream->getXRunCount();
   stats->xrun_count = (stream->isXRunCountSupported() && xRunResult) ? xRunResult.value() : 0;
 
-  switch (stream->getAudioApi()) {
-    case oboe::AudioApi::AAudio:
-      stats->audio_api = "AAudio";
-      break;
-    case oboe::AudioApi::OpenSLES:
-      stats->audio_api = "OpenSL ES";
-      break;
-    default:
-      stats->audio_api = "Unknown";
-      break;
-  }
-
-  switch (stream->getSharingMode()) {
-    case oboe::SharingMode::Exclusive:
-      stats->sharing_mode = "Exclusive";
-      break;
-    default:
-      stats->sharing_mode = "Shared";
-      break;
-  }
-
-  switch (stream->getPerformanceMode()) {
-    case oboe::PerformanceMode::None:
-      stats->perf_mode = "None";
-      break;
-    case oboe::PerformanceMode::PowerSaving:
-      stats->perf_mode = "PowerSaving";
-      break;
-    default:
-      stats->perf_mode = "LowLatency";
-      break;
-  }
-
-  switch (stream->getFormat()) {
-    case oboe::AudioFormat::I16:
-      stats->audio_format = "I16";
-      break;
-    case oboe::AudioFormat::I32:
-      stats->audio_format = "I32";
-      break;
-    default:
-      stats->audio_format = "Unknown";
-      break;
-  }
+  const auto perf = stream->getPerformanceMode();
+  const auto format = stream->getFormat();
+  stats->audio_api = apiName(stream->getAudioApi());
+  stats->sharing_mode = stream->getSharingMode() == oboe::SharingMode::Exclusive ? "Exclusive" : "Shared";
+  stats->perf_mode = perf == oboe::PerformanceMode::None ? "None" : perf == oboe::PerformanceMode::PowerSaving ? "PowerSaving" : "LowLatency";
+  stats->audio_format = format == oboe::AudioFormat::I16 ? "I16" : format == oboe::AudioFormat::I32 ? "I32" : "Unknown";
 
   unlock();
   return 0;

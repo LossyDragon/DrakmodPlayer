@@ -57,6 +57,8 @@ class ModPlayer(
         /** The disconnect itself plus one failed restart. */
         const val MAX_RECOVERIES = 2
 
+        val DONE: ListenableFuture<*> = Futures.immediateVoidFuture()
+
         val COMMANDS: Player.Commands = Player.Commands.Builder().addAll(
             COMMAND_PLAY_PAUSE,
             COMMAND_PREPARE,
@@ -175,7 +177,7 @@ class ModPlayer(
         val repeat = repeatModeFromMedia3(repeatMode)
         engine.post { engine.setRepeatOne(repeat == RepeatMode.ONE) }
         ensureServiceRunning()
-        setPlayWhenReadyInternal(true, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+        setPlayWhenReadyInternal(true)
         acquireFocus()
 
         val step = queue.load(files, startAt, shuffle = shuffleMode, repeatMode = repeat)
@@ -239,7 +241,7 @@ class ModPlayer(
         resumePositionMs = state.positionMs.coerceAtLeast(0L)
 
         if (autoResume) {
-            setPlayWhenReadyInternal(true, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+            setPlayWhenReadyInternal(true)
             acquireFocus()
             loadCurrent()
         } else {
@@ -307,21 +309,21 @@ class ModPlayer(
 
     override fun handlePrepare(): ListenableFuture<*> {
         if (phase == Phase.IDLE) loadCurrent()
-        return Futures.immediateVoidFuture()
+        return DONE
     }
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
         Timber.d("handleSetPlayWhenReady: $playWhenReady phase=$phase queue=${queue.size}")
         if (!playWhenReady) {
-            setPlayWhenReadyInternal(false, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+            setPlayWhenReadyInternal(false)
             pauseEngine()
             invalidateState()
-            return Futures.immediateVoidFuture()
+            return DONE
         }
 
         playerError = null
-        setPlayWhenReadyInternal(true, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
-        if (!acquireFocus()) return Futures.immediateVoidFuture()
+        setPlayWhenReadyInternal(true)
+        if (!acquireFocus()) return DONE
         when (phase) {
             Phase.IDLE -> loadCurrent()
 
@@ -335,7 +337,7 @@ class ModPlayer(
             Phase.ENDED -> perform(queue.jumpTo(0))
         }
         invalidateState()
-        return Futures.immediateVoidFuture()
+        return DONE
     }
 
     override fun handleSetRepeatMode(repeatMode: Int): ListenableFuture<*> {
@@ -344,7 +346,7 @@ class ModPlayer(
         engine.post { engine.setRepeatOne(mode == RepeatMode.ONE) }
         invalidateState()
         persistPlaybackState()
-        return Futures.immediateVoidFuture()
+        return DONE
     }
 
     /** Rebuilds the order; the loaded item stays current. */
@@ -352,7 +354,7 @@ class ModPlayer(
         queue.setShuffle(shuffleModeEnabled)
         syncPlaylist()
         persistPlaybackState()
-        return Futures.immediateVoidFuture()
+        return DONE
     }
 
     /**
@@ -380,17 +382,17 @@ class ModPlayer(
                 }
             }
         }
-        return Futures.immediateVoidFuture()
+        return DONE
     }
 
     /** Media3 contract: stop playback, keep the timeline. The queue is cleared only via the queue commands. */
     override fun handleStop(): ListenableFuture<*> {
-        setPlayWhenReadyInternal(false, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+        setPlayWhenReadyInternal(false)
         goIdle(0L)
         engine.post { engine.stop() }
         persistPlaybackState(positionOverride = 0L)
         invalidateState()
-        return Futures.immediateVoidFuture()
+        return DONE
     }
 
     override fun handleSetMediaItems(
@@ -409,18 +411,18 @@ class ModPlayer(
                 startPositionMs = startPositionMs.takeIf { it != C.TIME_UNSET } ?: 0L,
             )
         }
-        return Futures.immediateVoidFuture()
+        return DONE
     }
 
     override fun handleAddMediaItems(index: Int, mediaItems: List<MediaItem>): ListenableFuture<*> {
         queue.add(index, mediaItems.toModules())
         queueChanged()
-        return Futures.immediateVoidFuture()
+        return DONE
     }
 
     override fun handleRemoveMediaItems(fromIndex: Int, toIndex: Int): ListenableFuture<*> {
         applyEdit(queue.remove(fromIndex, toIndex))
-        return Futures.immediateVoidFuture()
+        return DONE
     }
 
     override fun handleMoveMediaItems(
@@ -430,7 +432,7 @@ class ModPlayer(
     ): ListenableFuture<*> {
         queue.move(fromIndex, toIndex, newIndex)
         queueChanged()
-        return Futures.immediateVoidFuture()
+        return DONE
     }
 
     override fun handleReplaceMediaItems(
@@ -448,7 +450,7 @@ class ModPlayer(
                 step
             }
         )
-        return Futures.immediateVoidFuture()
+        return DONE
     }
 
     // --- transitions ----------------------------------------------------------------------
@@ -465,7 +467,7 @@ class ModPlayer(
         goIdle(0L)
         queue.clear()
         loadedItem = null
-        setPlayWhenReadyInternal(false, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+        setPlayWhenReadyInternal(false)
         engine.post { engine.stop() }
         queueChanged()
     }
@@ -612,12 +614,15 @@ class ModPlayer(
 
     /** Goes idle with an error, keeping the queue and position. Media3 only allows an error in STATE_IDLE. */
     private fun failPlayback(message: String) {
-        playerError = PlaybackException(message, null, PlaybackException.ERROR_CODE_UNSPECIFIED)
+        playerError = playbackError(message)
         loadGeneration++
         phase = Phase.IDLE
-        setPlayWhenReadyInternal(false, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+        setPlayWhenReadyInternal(false)
         invalidateState()
     }
+
+    private fun playbackError(message: String) =
+        PlaybackException(message, null, PlaybackException.ERROR_CODE_UNSPECIFIED)
 
     /** A start is only posted from READY; in any other phase the error is from a superseded one. */
     private fun onEngineError(message: String) {
@@ -638,12 +643,8 @@ class ModPlayer(
         val generation = loadGeneration
         if (++recoveries > MAX_RECOVERIES) {
             // The stream keeps failing to start; stop instead of reloading forever.
-            playerError = PlaybackException(
-                context.getString(R.string.error_audio_start),
-                null,
-                PlaybackException.ERROR_CODE_UNSPECIFIED,
-            )
-            setPlayWhenReadyInternal(false, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+            playerError = playbackError(context.getString(R.string.error_audio_start))
+            setPlayWhenReadyInternal(false)
         }
         invalidateState()
         engine.post {
@@ -699,7 +700,10 @@ class ModPlayer(
         invalidateState()
     }
 
-    private fun setPlayWhenReadyInternal(value: Boolean, reason: Int) {
+    private fun setPlayWhenReadyInternal(
+        value: Boolean,
+        reason: Int = PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
+    ) {
         playWhenReady = value
         playWhenReadyReason = reason
         if (value) suppressionReason = PLAYBACK_SUPPRESSION_REASON_NONE

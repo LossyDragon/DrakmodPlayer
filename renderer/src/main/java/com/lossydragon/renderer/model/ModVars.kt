@@ -1,6 +1,7 @@
 package com.lossydragon.renderer.model
 
 import androidx.compose.runtime.Stable
+import java.util.Objects
 
 /**
  * @see [com.lossydragon.renderer.Player.getModVars]
@@ -30,49 +31,16 @@ data class ModVars(
 
     fun sequenceDuration(idx: Int): Int = seqData.getOrNull(idx)?.duration ?: 0
 
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (javaClass != other?.javaClass) return false
+    override fun equals(other: Any?): Boolean = this === other || other is ModVars &&
+        name == other.name && type == other.type && pat == other.pat && trk == other.trk &&
+        chn == other.chn && ins == other.ins && smp == other.smp && spd == other.spd &&
+        bpm == other.bpm && len == other.len && rst == other.rst && gvl == other.gvl &&
+        miNumSequences == other.miNumSequences && miComment == other.miComment &&
+        seqData.contentEquals(other.seqData) && instruments.contentEquals(other.instruments) &&
+        renderingEngine == other.renderingEngine
 
-        other as ModVars
-
-        if (pat != other.pat) return false
-        if (trk != other.trk) return false
-        if (chn != other.chn) return false
-        if (ins != other.ins) return false
-        if (smp != other.smp) return false
-        if (spd != other.spd) return false
-        if (bpm != other.bpm) return false
-        if (len != other.len) return false
-        if (rst != other.rst) return false
-        if (gvl != other.gvl) return false
-        if (miNumSequences != other.miNumSequences) return false
-        if (name != other.name) return false
-        if (type != other.type) return false
-        if (miComment != other.miComment) return false
-        if (!seqData.contentEquals(other.seqData)) return false
-        if (!instruments.contentEquals(other.instruments)) return false
-
-        return true
-    }
-
-    override fun hashCode(): Int {
-        var result = pat
-        result = 31 * result + trk
-        result = 31 * result + chn
-        result = 31 * result + ins
-        result = 31 * result + smp
-        result = 31 * result + spd
-        result = 31 * result + bpm
-        result = 31 * result + len
-        result = 31 * result + rst
-        result = 31 * result + gvl
-        result = 31 * result + miNumSequences
-        result = 31 * result + name.hashCode()
-        result = 31 * result + type.hashCode()
-        result = 31 * result + miComment.hashCode()
-        result = 31 * result + seqData.contentHashCode()
-        result = 31 * result + instruments.contentHashCode()
-        return result
-    }
+    override fun hashCode(): Int = Objects.hash(
+        name, type, pat, trk, chn, ins, smp, spd, bpm, len, rst, gvl, miNumSequences, miComment,
+        seqData.contentHashCode(), instruments.contentHashCode(), renderingEngine
+    )
 }

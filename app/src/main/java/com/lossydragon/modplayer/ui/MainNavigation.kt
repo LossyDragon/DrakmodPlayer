@@ -29,41 +29,23 @@ import com.lossydragon.modplayer.ui.screens.player.components.MiniPlayerBar
 import com.lossydragon.modplayer.ui.screens.playlists.NavPlaylists
 import com.lossydragon.modplayer.ui.screens.preferences.NavPreferences
 import com.lossydragon.modplayer.ui.theme.AppTheme
-import kotlinx.collections.immutable.persistentListOf
 import org.koin.android.ext.koin.androidContext
 import org.koin.compose.KoinApplicationPreview
 
-private sealed class MainTab(@param:StringRes val title: Int) {
-    abstract val selectedIcon: ImageVector
-    abstract val unselectedIcon: ImageVector
-
-    data object Browser : MainTab(R.string.nav_browser) {
-        override val selectedIcon = Icons.Filled.Folder
-        override val unselectedIcon = Icons.Outlined.Folder
-    }
-
-    data object Playlists : MainTab(R.string.nav_playlists) {
-        override val selectedIcon = Icons.AutoMirrored.Filled.List
-        override val unselectedIcon = Icons.AutoMirrored.Outlined.List
-    }
-
-    data object Downloads : MainTab(R.string.nav_downloads) {
-        override val selectedIcon = Icons.Filled.Download
-        override val unselectedIcon = Icons.Outlined.Download
-    }
-
-    data object Settings : MainTab(R.string.nav_settings) {
-        override val selectedIcon = Icons.Filled.Settings
-        override val unselectedIcon = Icons.Outlined.Settings
-    }
+private enum class MainTab(
+    @param:StringRes val title: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
+) {
+    Browser(R.string.nav_browser, Icons.Filled.Folder, Icons.Outlined.Folder),
+    Playlists(
+        R.string.nav_playlists,
+        Icons.AutoMirrored.Filled.List,
+        Icons.AutoMirrored.Outlined.List
+    ),
+    Downloads(R.string.nav_downloads, Icons.Filled.Download, Icons.Outlined.Download),
+    Settings(R.string.nav_settings, Icons.Filled.Settings, Icons.Outlined.Settings)
 }
-
-private val bottomBarItems = persistentListOf(
-    MainTab.Browser,
-    MainTab.Playlists,
-    MainTab.Downloads,
-    MainTab.Settings,
-)
 
 /**
  * The tab shell. Tabs are not a nav back stack: NavDisplay drops a popped entry's saved state
@@ -81,8 +63,8 @@ fun MainNavigation(
     val playerState by playerViewModel.state.collectAsStateWithLifecycle()
 
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
-    val currentTab = bottomBarItems[tabIndex]
-    val selectTab = { tab: MainTab -> tabIndex = bottomBarItems.indexOf(tab) }
+    val currentTab = MainTab.entries[tabIndex]
+    val selectTab = { tab: MainTab -> tabIndex = tab.ordinal }
     val tabStateHolder = rememberSaveableStateHolder()
 
     BackHandler(enabled = currentTab != MainTab.Browser) { selectTab(MainTab.Browser) }
@@ -109,7 +91,7 @@ fun MainNavigation(
                     )
                 }
                 ShortNavigationBar {
-                    bottomBarItems.forEach { destination ->
+                    MainTab.entries.forEach { destination ->
                         ShortNavigationBarItem(
                             selected = currentTab == destination,
                             label = { Text(text = stringResource(destination.title)) },

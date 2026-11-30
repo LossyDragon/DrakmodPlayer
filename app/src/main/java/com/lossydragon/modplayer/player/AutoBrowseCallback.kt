@@ -163,12 +163,21 @@ class AutoBrowseCallback(
         return ioFuture {
             val items = when {
                 parentId == AutoMediaId.ROOT -> getRootChildren()
+
                 parentId == AutoMediaId.HOME -> getHomeChildren()
-                parentId == AutoMediaId.FILE_BROWSER -> getFileBrowserRoot()
+
+                parentId == AutoMediaId.FILE_BROWSER ->
+                    prefs.getLastDirectoryUri()?.let { buildChildItems(it) }.orEmpty()
+
                 parentId == AutoMediaId.PLAYLISTS -> getPlaylists()
-                AutoMediaId.isPlaylist(parentId) -> getPlaylistEntries(parentId)
-                AutoMediaId.isDir(parentId) -> getDirectoryChildren(parentId)
-                else -> ImmutableList.of()
+
+                AutoMediaId.isPlaylist(parentId) ->
+                    AutoMediaId.playlistIdFrom(parentId)?.let { buildPlaylistEntryItems(it) }
+                        .orEmpty()
+
+                AutoMediaId.isDir(parentId) -> buildChildItems(AutoMediaId.pathFromDir(parentId))
+
+                else -> emptyList()
             }
             LibraryResult.ofItemList(items.page(page, pageSize), params)
         }
@@ -321,7 +330,7 @@ class AutoBrowseCallback(
     /** Queues the file's folder, starting at the file; a file outside the library plays alone. */
     private suspend fun playFile(id: String): MediaItemsWithStartPosition {
         val path = AutoMediaId.uriFromFile(id)
-        val indexed = modulesDao.getByFilePaths(listOf(path)).firstOrNull()
+        val indexed = modulesDao.getByFilePath(path)
         if (indexed != null) {
             val siblings = modulesDao.getChildrenOnce(indexed.parentPath)
                 .filter { !it.isDirectory && it.isValidModule }
@@ -461,13 +470,13 @@ class AutoBrowseCallback(
             ?.firstOrNull { it.mediaId == id }
 
         AutoMediaId.isDir(id) ->
-            modulesDao.getByFilePaths(listOf(AutoMediaId.pathFromDir(id))).firstOrNull()
+            modulesDao.getByFilePath(AutoMediaId.pathFromDir(id))
                 ?.takeIf { it.isDirectory }
                 ?.let(::directoryItem)
 
         AutoMediaId.isFile(id) -> {
             val path = AutoMediaId.uriFromFile(id)
-            val module = modulesDao.getByFilePaths(listOf(path)).firstOrNull()
+            val module = modulesDao.getByFilePath(path)
                 ?: playlistDao.findEntryByUri(path)?.toModuleEntity()
             module?.let { fileItem(it) }
         }
@@ -495,11 +504,6 @@ class AutoBrowseCallback(
         artworkUri = context.drawableUri(R.drawable.aa_playlists),
     )
 
-    private suspend fun getPlaylistEntries(parentId: String): ImmutableList<MediaItem> {
-        val playlistId = AutoMediaId.playlistIdFrom(parentId) ?: return ImmutableList.of()
-        return ImmutableList.copyOf(buildPlaylistEntryItems(playlistId))
-    }
-
     /** Playable items for every entry of [playlistId], in playlist order. */
     private suspend fun buildPlaylistEntryItems(playlistId: Long): List<MediaItem> =
         playlistDao.getEntries(playlistId).map { entry ->
@@ -524,14 +528,6 @@ class AutoBrowseCallback(
             artworkUri = context.drawableUri(R.drawable.aa_play_all)
         )
     )
-
-    private suspend fun getFileBrowserRoot(): ImmutableList<MediaItem> {
-        val savedUri = prefs.getLastDirectoryUri() ?: return ImmutableList.of()
-        return buildChildItems(savedUri)
-    }
-
-    private suspend fun getDirectoryChildren(parentId: String): ImmutableList<MediaItem> =
-        buildChildItems(AutoMediaId.pathFromDir(parentId))
 
     /**
      * Queries the DB for all direct children of [parentPath].

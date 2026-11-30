@@ -1,5 +1,7 @@
 #include "player-common.h"
 
+#include <cstdio>
+
 // Far above any real module; stops a stray huge file from exhausting memory.
 constexpr int64_t MAX_MODULE_BYTES = 256LL * 1024 * 1024;
 
@@ -151,9 +153,7 @@ static bool initFrameInfoFields(JNIEnv* env) {
   GET_FIELD(g_frameInfo, bpm, "I");
   GET_FIELD(g_frameInfo, time, "I");
   GET_FIELD(g_frameInfo, totalTime, "I");
-  GET_FIELD(g_frameInfo, frameTime, "I");
   GET_FIELD(g_frameInfo, bufferSize, "I");
-  GET_FIELD(g_frameInfo, totalSize, "I");
   GET_FIELD(g_frameInfo, volume, "I");
   GET_FIELD(g_frameInfo, loopCount, "I");
   GET_FIELD(g_frameInfo, virtChannels, "I");
@@ -201,4 +201,112 @@ static bool initSequenceFields(JNIEnv* env) {
 bool initFieldIds(JNIEnv* env) {
   return initAudioStatsFields(env) && initChannelInfoFields(env) && initFrameInfoFields(env) && initModInfoFields(env) &&
          initModVarsFields(env) && initSequenceFields(env);
+}
+
+bool setStringField(JNIEnv* env, jobject obj, jfieldID field, const char* value) {
+  jstring str = env->NewStringUTF(value ? value : "");
+  if (!str) return false;
+  env->SetObjectField(obj, field, str);
+  env->DeleteLocalRef(str);
+  return true;
+}
+
+bool setModInfo(JNIEnv* env, jobject modInfo, const std::string& name, const std::string& type) {
+  return setStringField(env, modInfo, g_modInfo.name, name.c_str()) && setStringField(env, modInfo, g_modInfo.type, type.c_str());
+}
+
+jobjectArray toStringArray(JNIEnv* env, const std::vector<std::string>& items) {
+  jclass stringClass = env->FindClass("java/lang/String");
+  jobjectArray result = env->NewObjectArray(static_cast<jsize>(items.size()), stringClass, nullptr);
+  for (int i = 0; i < static_cast<int>(items.size()); i++) {
+    jstring s = env->NewStringUTF(items[i].c_str());
+    env->SetObjectArrayElement(result, i, s);
+    env->DeleteLocalRef(s);
+  }
+  env->DeleteLocalRef(stringClass);
+  return result;
+}
+
+std::string indexedName(int index, const std::string& name) {
+  std::array<char, 8> prefix{};
+  snprintf(prefix.data(), prefix.size(), "%02X ", index);
+  return prefix.data() + name;
+}
+
+void publishAudioStats(JNIEnv* env, jobject info) {
+  struct AudioStats stats{};
+  get_audio_stats(&stats);
+  env->SetIntField(info, g_audioStats.xrunCount, stats.xrun_count);
+  env->SetIntField(info, g_audioStats.underrunCount, stats.underrun_count);
+  env->SetIntField(info, g_audioStats.framesPerBurst, stats.frames_per_burst);
+  env->SetIntField(info, g_audioStats.bufferCapacity, stats.buffer_capacity);
+  env->SetIntField(info, g_audioStats.bufferSize, stats.buffer_size);
+  env->SetIntField(info, g_audioStats.sampleRate, stats.sample_rate);
+  setStringField(env, info, g_audioStats.audioApi, stats.audio_api);
+  setStringField(env, info, g_audioStats.sharingMode, stats.sharing_mode);
+  setStringField(env, info, g_audioStats.perfMode, stats.perf_mode);
+  setStringField(env, info, g_audioStats.audioFormat, stats.audio_format);
+}
+
+void publishChannelData(JNIEnv* env, jobject channelInfo, const ChannelData& data) {
+  auto set = [&](jfieldID field, const std::array<int, MAX_CHANNELS>& values) {
+    auto arr = static_cast<jintArray>(env->GetObjectField(channelInfo, field));
+    if (arr) env->SetIntArrayRegion(arr, 0, data.count, values.data());
+    env->DeleteLocalRef(arr);
+  };
+  set(g_channelInfo.volumes, data.volumes);
+  set(g_channelInfo.finalVols, data.finalVols);
+  set(g_channelInfo.pans, data.pans);
+  set(g_channelInfo.instruments, data.instruments);
+  set(g_channelInfo.keys, data.keys);
+  set(g_channelInfo.periods, data.periods);
+  set(g_channelInfo.holdVols, data.holdVols);
+  set(g_channelInfo.positions, data.positions);
+  set(g_channelInfo.pitchbends, data.pitchbends);
+  set(g_channelInfo.notes, data.notes);
+  set(g_channelInfo.samples, data.samples);
+}
+
+void publishModVars(JNIEnv* env, jobject modVars, const ModVarsData& data) {
+  setStringField(env, modVars, g_modVars.name, data.name.c_str());
+  setStringField(env, modVars, g_modVars.type, data.type.c_str());
+  setStringField(env, modVars, g_modVars.miComment, data.comment.c_str());
+  setStringField(env, modVars, g_modVars.renderingEngine, data.engine);
+  env->SetIntField(modVars, g_modVars.pat, data.pat);
+  env->SetIntField(modVars, g_modVars.trk, data.trk);
+  env->SetIntField(modVars, g_modVars.chn, data.chn);
+  env->SetIntField(modVars, g_modVars.ins, data.ins);
+  env->SetIntField(modVars, g_modVars.smp, data.smp);
+  env->SetIntField(modVars, g_modVars.spd, data.spd);
+  env->SetIntField(modVars, g_modVars.bpm, data.bpm);
+  env->SetIntField(modVars, g_modVars.len, data.len);
+  env->SetIntField(modVars, g_modVars.rst, data.rst);
+  env->SetIntField(modVars, g_modVars.gvl, data.gvl);
+  env->SetIntField(modVars, g_modVars.miNumSequences, data.numSequences);
+
+  jclass seqClass = env->FindClass("com/lossydragon/renderer/model/Sequence");
+  jobjectArray seqArray = env->NewObjectArray(static_cast<jsize>(data.sequences.size()), seqClass, nullptr);
+  for (int i = 0; i < static_cast<int>(data.sequences.size()); i++) {
+    jobject seq = env->AllocObject(seqClass);
+    env->SetIntField(seq, g_sequence.entryPoint, data.sequences[i].first);
+    env->SetIntField(seq, g_sequence.duration, data.sequences[i].second);
+    env->SetObjectArrayElement(seqArray, i, seq);
+    env->DeleteLocalRef(seq);
+  }
+  env->SetObjectField(modVars, g_modVars.seqData, seqArray);
+  env->DeleteLocalRef(seqArray);
+  env->DeleteLocalRef(seqClass);
+
+  jobjectArray instruments = toStringArray(env, data.instruments);
+  env->SetObjectField(modVars, g_modVars.instruments, instruments);
+  env->DeleteLocalRef(instruments);
+}
+
+void publishPatternRow(JNIEnv* env, const PatternRow& row, jbyteArray notes, jbyteArray instruments, jbyteArray fxType, jbyteArray fxParm, jbyteArray fx2Type, jbyteArray fx2Parm) {
+  env->SetByteArrayRegion(notes, 0, row.count, row.notes.data());
+  env->SetByteArrayRegion(instruments, 0, row.count, row.instruments.data());
+  env->SetByteArrayRegion(fxType, 0, row.count, row.fxType.data());
+  env->SetByteArrayRegion(fxParm, 0, row.count, row.fxParam.data());
+  env->SetByteArrayRegion(fx2Type, 0, row.count, row.fx2Type.data());
+  env->SetByteArrayRegion(fx2Parm, 0, row.count, row.fx2Param.data());
 }

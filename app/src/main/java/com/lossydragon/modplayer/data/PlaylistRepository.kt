@@ -49,11 +49,9 @@ class PlaylistRepository(
     }
 
     /** Reads JSON from [inputUri]; each playlist is inserted in its own transaction. */
-    suspend fun importFrom(inputUri: Uri, validateUris: Boolean): ImportResult {
+    suspend fun importFrom(inputUri: Uri): ImportResult {
         val export = parsePlaylistExport(saf.readText(inputUri))
-        val check: ((String) -> Boolean)? =
-            if (validateUris) { uri -> saf.isAccessible(uri.toUri()) } else null
-        val batch = export.toRoomEntities(check)
+        val batch = export.toRoomEntities { uri -> saf.isAccessible(uri.toUri()) }
         batch.playlists.forEach { dao.createPlaylistWithEntries(it.playlist, it.entries) }
         return batch.result
     }

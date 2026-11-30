@@ -82,7 +82,6 @@
     <string name="dialog_title_new_playlist">New Playlist</string>
     <string name="dialog_title_pick_playlist">Add to playlist</string>
     <string name="dialog_title_pref_reset">Reset Settings</string>
-    <string name="dialog_title_single_choice">Single choice</string>
     <string name="dialog_title_song_instruments">Song Instruments</string>
     <string name="dialog_title_song_message">Song Message</string>
     <string name="dialog_title_theme_color">Theme Color</string>

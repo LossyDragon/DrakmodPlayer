@@ -1,19 +1,17 @@
 package com.lossydragon.modplayer.ui.screens.preferences.section
 
-import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.res.*
 import androidx.compose.ui.tooling.preview.*
-import androidx.compose.ui.unit.*
-import com.alorma.compose.settings.ui.expressive.SettingsMenuLink
 import com.lossydragon.modplayer.R
 import com.lossydragon.modplayer.ui.components.collectPref
 import com.lossydragon.modplayer.ui.components.rememberAppPreferences
 import com.lossydragon.modplayer.ui.components.segmentedRowColors
+import com.lossydragon.modplayer.ui.screens.preferences.components.ChoicePreference
 import com.lossydragon.modplayer.ui.screens.preferences.components.PreferenceItem
 import com.lossydragon.modplayer.ui.screens.preferences.components.PreferenceSection
-import com.lossydragon.modplayer.ui.screens.preferences.components.SingleChoiceAlertDialog
+import com.lossydragon.modplayer.ui.screens.preferences.components.titleOf
 import com.lossydragon.modplayer.ui.theme.AppTheme
 import com.lossydragon.renderer.Player
 import kotlinx.collections.immutable.persistentListOf
@@ -66,62 +64,36 @@ fun PreferenceOboe(
     val perfMode by prefs.collectPref(Player.OBOE_PERFMODE_LOWLATENCY) { getOboePerfModeFlow() }
     val audioApi by prefs.collectPref(Player.OBOE_AUDIO_API_UNSPECIFIED) { getOboeAudioApiFlow() }
 
-    var isPerfModeShowing by remember { mutableStateOf(false) }
-    if (isPerfModeShowing) {
-        SingleChoiceAlertDialog(
-            selectedItemKey = perfMode.toString(),
-            items = perfModeOptions,
-            onItemSelected = { key ->
-                isPerfModeShowing = false
-                key?.toIntOrNull()?.let { scope.launch { prefs.setOboePerfMode(it) } }
-            },
-        )
-    }
-
-    var isAudioApiShowing by remember { mutableStateOf(false) }
-    if (isAudioApiShowing) {
-        SingleChoiceAlertDialog(
-            selectedItemKey = audioApi.toString(),
-            items = apiOptions,
-            onItemSelected = { key ->
-                isAudioApiShowing = false
-                key?.toIntOrNull()?.let { scope.launch { prefs.setOboeAudioApi(it) } }
-            },
-        )
-    }
-
     PreferenceSection(
-        title = {
-            Text(
-                text = stringResource(R.string.pref_title_oboe),
-                style = MaterialTheme.typography.headlineSmall,
-            )
-        },
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        title = R.string.pref_title_oboe,
         content = {
-            SettingsMenuLink(
-                onClick = { isPerfModeShowing = true },
-                title = { Text(text = stringResource(R.string.pref_performance_mode)) },
-                subtitle = { Text(text = stringResource(R.string.pref_performance_mode_desc)) },
-                action = {
-                    val item = perfModeOptions.find { it.key == perfMode.toString() }
-                        ?: perfModeOptions.first()
-                    Text(text = stringResource(item.title))
+            ChoicePreference(
+                title = R.string.pref_performance_mode,
+                subtitle = stringResource(R.string.pref_performance_mode_desc),
+                action = stringResource(
+                    perfModeOptions.titleOf(perfMode.toString()) ?: perfModeOptions.first().title
+                ),
+                items = perfModeOptions,
+                selectedKey = perfMode.toString(),
+                onSelected = { key ->
+                    key.toIntOrNull()?.let { scope.launch { prefs.setOboePerfMode(it) } }
                 },
                 colors = colors,
-                shapes = ListItemDefaults.segmentedShapes(0, 1),
+                shapes = ListItemDefaults.segmentedShapes(0, 2),
             )
-            SettingsMenuLink(
-                onClick = { isAudioApiShowing = true },
-                title = { Text(text = stringResource(R.string.pref_audio_api)) },
-                subtitle = { Text(text = stringResource(R.string.pref_audio_api_desc)) },
-                action = {
-                    val item = apiOptions.find { it.key == audioApi.toString() }
-                        ?: apiOptions.first()
-                    Text(text = stringResource(item.title))
+            ChoicePreference(
+                title = R.string.pref_audio_api,
+                subtitle = stringResource(R.string.pref_audio_api_desc),
+                action = stringResource(
+                    apiOptions.titleOf(audioApi.toString()) ?: apiOptions.first().title
+                ),
+                items = apiOptions,
+                selectedKey = audioApi.toString(),
+                onSelected = { key ->
+                    key.toIntOrNull()?.let { scope.launch { prefs.setOboeAudioApi(it) } }
                 },
                 colors = colors,
-                shapes = ListItemDefaults.segmentedShapes(1, 1),
+                shapes = ListItemDefaults.segmentedShapes(1, 2),
             )
         }
     )

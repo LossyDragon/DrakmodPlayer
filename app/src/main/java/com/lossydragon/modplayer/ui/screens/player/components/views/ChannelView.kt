@@ -105,8 +105,6 @@ fun ChannelView(
     // never reads a half-written buffer.
     val liveWave = remember(numChannels) { Array(numChannels) { ByteArray(WAVEFORM_SAMPLES) } }
     val drawWave = remember(numChannels) { Array(numChannels) { ByteArray(WAVEFORM_SAMPLES) } }
-    val prevKey = remember(numChannels) { IntArray(numChannels) }
-    val prevInstrument = remember(numChannels) { IntArray(numChannels) { -1 } }
 
     val muteArr = remember(numChannels) { IntArray(numChannels) }
     var muteVersion by remember { mutableIntStateOf(0) }
@@ -163,27 +161,11 @@ fun ChannelView(
                 withContext(Dispatchers.Default) {
                     Player.getChannelData(ci)
                     for (i in 0 until numChannels) {
-                        val period = ci.periods[i]
-                        val volume = ci.volumes[i]
-                        val finalVol = ci.finalVols[i]
-                        val key = ci.keys[i]
-                        val ins = ci.instruments[i]
-                        if (period <= 0 || (volume == 0 && finalVol == 0)) {
+                        if (ci.periods[i] <= 0 || (ci.volumes[i] == 0 && ci.finalVols[i] == 0)) {
                             liveWave[i].fill(0)
-                            continue
+                        } else {
+                            Player.getSampleData(i, WAVEFORM_SAMPLES, liveWave[i])
                         }
-                        val trigger = key >= 0 && (key != prevKey[i] || ins != prevInstrument[i])
-                        if (key >= 0) prevKey[i] = key
-                        prevInstrument[i] = ins
-                        Player.getSampleData(
-                            trigger = trigger,
-                            ins = ins,
-                            key = prevKey[i],
-                            period = period,
-                            chn = i,
-                            width = WAVEFORM_SAMPLES,
-                            buffer = liveWave[i],
-                        )
                     }
                 }
                 for (i in 0 until numChannels) liveWave[i].copyInto(drawWave[i])

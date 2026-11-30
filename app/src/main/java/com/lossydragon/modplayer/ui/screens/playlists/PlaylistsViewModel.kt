@@ -170,13 +170,12 @@ class PlaylistsViewModel(
     /**
      * Imports playlists from [inputUri].
      * Call after the user picks a file via SAF.
-     * @param validateUris Whether to skip entries whose URIs are no longer accessible.
      */
-    fun importPlaylists(inputUri: Uri, validateUris: Boolean = true) {
+    fun importPlaylists(inputUri: Uri) {
         viewModelScope.launch {
             state.update { it.copy(isLoading = true) }
             val result = runCatching {
-                withContext(Dispatchers.IO) { repo.importFrom(inputUri, validateUris) }
+                withContext(Dispatchers.IO) { repo.importFrom(inputUri) }
             }
             state.update { it.copy(isLoading = false) }
             result

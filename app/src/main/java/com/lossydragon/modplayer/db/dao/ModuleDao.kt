@@ -65,6 +65,9 @@ interface ModuleDao {
     @Query("DELETE FROM modules WHERE filePath IN (:paths)")
     suspend fun deleteByFilePaths(paths: List<String>)
 
+    @Query("SELECT * FROM modules WHERE filePath = :path LIMIT 1")
+    suspend fun getByFilePath(path: String): ModuleEntity?
+
     @Query("SELECT * FROM modules WHERE filePath IN (:paths)")
     suspend fun getByFilePaths(paths: List<String>): List<ModuleEntity>
 

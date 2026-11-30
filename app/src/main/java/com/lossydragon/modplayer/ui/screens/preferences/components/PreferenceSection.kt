@@ -1,9 +1,11 @@
 package com.lossydragon.modplayer.ui.screens.preferences.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,17 +18,20 @@ import com.lossydragon.modplayer.ui.theme.AppTheme
 
 @Composable
 internal fun PreferenceSection(
-    title: @Composable () -> Unit,
+    @StringRes title: Int,
     enabled: Boolean = true,
-    paddingValues: PaddingValues = PaddingValues(16.dp),
-    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(12.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
     SettingsGroup(
-        contentPadding = paddingValues,
-        verticalArrangement = verticalArrangement,
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         enabled = enabled,
-        title = title,
+        title = {
+            Text(
+                text = stringResource(title),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+        },
         content = content
     )
 }
@@ -39,16 +44,8 @@ private fun Preview() {
             Column(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                PreferenceSection(
-                    title = { Text(text = stringResource(R.string.confirm)) },
-                    enabled = true,
-                    content = {}
-                )
-                PreferenceSection(
-                    title = { Text(text = stringResource(R.string.confirm)) },
-                    enabled = false,
-                    content = {}
-                )
+                PreferenceSection(title = R.string.confirm, enabled = true, content = {})
+                PreferenceSection(title = R.string.confirm, enabled = false, content = {})
             }
         }
     }

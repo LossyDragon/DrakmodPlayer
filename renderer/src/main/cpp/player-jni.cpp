@@ -1,20 +1,12 @@
 //
 // Created by Lossy on 6/10/2026.
 //
-#include <android/log.h>
-#include <atomic>
 #include <exception>
-#include <unistd.h>
-#include <jni.h>
-#include "audio.h"
+#include <type_traits>
 #include "player-common.h"
 #include "player.h"
 
 constexpr const char* TAG = "Drakplayer JNI";
-#define LOG_DEBUG(...) __android_log_print(ANDROID_LOG_DEBUG, TAG, __VA_ARGS__)
-#define LOG_INFO(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
-#define LOG_WARN(...) __android_log_print(ANDROID_LOG_WARN, TAG, __VA_ARGS__)
-#define LOG_ERROR(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
 
 #define METHOD(type, name) JNIEXPORT type JNICALL Java_com_lossydragon_renderer_Player_##name
 
@@ -63,6 +55,26 @@ static void guarded(const char* method, F&& body) {
   });
 }
 
+// Keeps a parameter out of template deduction, so literals convert to the backend's own types.
+template <typename T>
+using Plain = std::common_type_t<T>;
+
+// Runs the selected backend's function; `fallback` (with a Java exception pending) when none is selected.
+template <typename R, typename... A>
+static R dispatch(JNIEnv* env, const char* method, Plain<R> fallback, R (*mpt)(JNIEnv*, A...), R (*xmp)(JNIEnv*, A...), Plain<A>... args) {
+  return guarded(method, fallback, [&]() -> R {
+    if (!checkBackend(env, method)) return fallback;
+    return (isOpenMpt() ? mpt : xmp)(env, args...);
+  });
+}
+
+template <typename... A>
+static void dispatch(JNIEnv* env, const char* method, void (*mpt)(JNIEnv*, A...), void (*xmp)(JNIEnv*, A...), Plain<A>... args) {
+  guarded(method, [&]() {
+    if (checkBackend(env, method)) (isOpenMpt() ? mpt : xmp)(env, args...);
+  });
+}
+
 extern "C" {
 
 // Runs on the thread that loads the library, before any native method can be called.
@@ -99,17 +111,11 @@ METHOD(void, deinitInactive)(JNIEnv* env, jobject) {
 }
 
 METHOD(jboolean, init)(JNIEnv* env, jobject, jint rate, jint ms, jint mode, jint channels, jint api, jint flags) {
-  return guarded("init", JNI_FALSE, [&]() -> jboolean {
-    if (!checkBackend(env, "init")) return JNI_FALSE;
-    return isOpenMpt() ? openmpt_init(env, rate, ms, mode, channels, api, flags) : xmp_init(env, rate, ms, mode, channels, api, flags);
-  });
+  return dispatch(env, "init", JNI_FALSE, openmpt_init, xmp_init, rate, ms, mode, channels, api, flags);
 }
 
 METHOD(jint, deinit)(JNIEnv* env, jobject) {
-  return guarded("deinit", -1, [&]() -> jint {
-    if (!checkBackend(env, "deinit")) return -1;
-    return isOpenMpt() ? openmpt_deinit(env) : xmp_deinit(env);
-  });
+  return dispatch(env, "deinit", -1, openmpt_deinit, xmp_deinit);
 }
 
 METHOD(jint, loadModuleFd)(JNIEnv* env, jobject, jint fd, jobject modInfo) {
@@ -130,31 +136,19 @@ METHOD(jboolean, testModuleFd)(JNIEnv* env, jobject, jint fd, jobject modInfo) {
 }
 
 METHOD(jint, startPlayer)(JNIEnv* env, jobject, jint rate, jint format) {
-  return guarded("startPlayer", -1, [&]() -> jint {
-    if (!checkBackend(env, "startPlayer")) return -1;
-    return isOpenMpt() ? openmpt_startPlayer(env, rate, format) : xmp_startPlayer(env, rate, format);
-  });
+  return dispatch(env, "startPlayer", -1, openmpt_startPlayer, xmp_startPlayer, rate, format);
 }
 
 METHOD(jint, endPlayer)(JNIEnv* env, jobject) {
-  return guarded("endPlayer", -1, [&]() -> jint {
-    if (!checkBackend(env, "endPlayer")) return -1;
-    return isOpenMpt() ? openmpt_endPlayer(env) : xmp_endPlayer(env);
-  });
+  return dispatch(env, "endPlayer", -1, openmpt_endPlayer, xmp_endPlayer);
 }
 
 METHOD(jint, playAudio)(JNIEnv* env, jobject) {
-  return guarded("playAudio", -1, [&]() -> jint {
-    if (!checkBackend(env, "playAudio")) return -1;
-    return isOpenMpt() ? openmpt_playAudio(env) : xmp_playAudio(env);
-  });
+  return checkBackend(env, "playAudio") ? restart_audio() : -1;
 }
 
 METHOD(jint, releaseModule)(JNIEnv* env, jobject) {
-  return guarded("releaseModule", -1, [&]() -> jint {
-    if (!checkBackend(env, "releaseModule")) return -1;
-    return isOpenMpt() ? openmpt_releaseModule(env) : xmp_releaseModule(env);
-  });
+  return dispatch(env, "releaseModule", -1, openmpt_releaseModule, xmp_releaseModule);
 }
 
 METHOD(jboolean, hasAudioDisconnected)(JNIEnv*, jobject) {
@@ -162,66 +156,39 @@ METHOD(jboolean, hasAudioDisconnected)(JNIEnv*, jobject) {
 }
 
 METHOD(jboolean, hasModuleEnded)(JNIEnv* env, jobject) {
-  return guarded("hasModuleEnded", JNI_FALSE, [&]() -> jboolean {
-    if (!checkBackend(env, "hasModuleEnded")) return JNI_FALSE;
-    return isOpenMpt() ? openmpt_hasEnded(env) : xmp_hasEnded(env);
-  });
+  return checkBackend(env, "hasModuleEnded") && has_module_ended() ? JNI_TRUE : JNI_FALSE;
 }
 
 METHOD(void, setPlaying)(JNIEnv* env, jobject, jboolean value) {
-  guarded("setPlaying", [&]() {
-    if (!checkBackend(env, "setPlaying")) return;
-    isOpenMpt() ? openmpt_setPlaying(env, value) : xmp_setPlaying(env, value);
-  });
+  dispatch(env, "setPlaying", openmpt_setPlaying, xmp_setPlaying, value);
 }
 
 METHOD(void, setLoopMode)(JNIEnv* env, jobject, jboolean loop) {
-  guarded("setLoopMode", [&]() {
-    if (!checkBackend(env, "setLoopMode")) return;
-    isOpenMpt() ? openmpt_setLoopMode(env, loop) : xmp_setLoopMode(env, loop);
-  });
+  dispatch(env, "setLoopMode", openmpt_setLoopMode, xmp_setLoopMode, loop);
 }
 
 METHOD(jint, seek)(JNIEnv* env, jobject, jint time) {
-  return guarded("seek", -1, [&]() -> jint {
-    if (!checkBackend(env, "seek")) return -1;
-    return isOpenMpt() ? openmpt_seek(env, time) : xmp_seek(env, time);
-  });
+  return dispatch(env, "seek", -1, openmpt_seek, xmp_seek, time);
 }
 
 METHOD(jint, mute)(JNIEnv* env, jobject, jint chn, jint status) {
-  return guarded("mute", -1, [&]() -> jint {
-    if (!checkBackend(env, "mute")) return -1;
-    return isOpenMpt() ? openmpt_mute(env, chn, status) : xmp_mute(env, chn, status);
-  });
+  return dispatch(env, "mute", -1, openmpt_mute, xmp_mute, chn, status);
 }
 
 METHOD(void, getFrameInfo)(JNIEnv* env, jobject, jobject frameInfo) {
-  guarded("getFrameInfo", [&]() {
-    if (!checkBackend(env, "getFrameInfo")) return;
-    isOpenMpt() ? openmpt_getFrameInfo(env, frameInfo) : xmp_getFrameInfo(env, frameInfo);
-  });
+  dispatch(env, "getFrameInfo", openmpt_getFrameInfo, xmp_getFrameInfo, frameInfo);
 }
 
 METHOD(jint, setPlayer)(JNIEnv* env, jobject, jint parm, jint value) {
-  return guarded("setPlayer", -1, [&]() -> jint {
-    if (!checkBackend(env, "setPlayer")) return -1;
-    return isOpenMpt() ? openmpt_setPlayer(env, parm, value) : xmp_setPlayer(env, parm, value);
-  });
+  return dispatch(env, "setPlayer", -1, openmpt_setPlayer, xmp_setPlayer, parm, value);
 }
 
 METHOD(jint, getPlayer)(JNIEnv* env, jobject, jint parm) {
-  return guarded("getPlayer", 0, [&]() -> jint {
-    if (!checkBackend(env, "getPlayer")) return 0;
-    return isOpenMpt() ? openmpt_getPlayer(env, parm) : xmp_getPlayer(env, parm);
-  });
+  return dispatch(env, "getPlayer", 0, openmpt_getPlayer, xmp_getPlayer, parm);
 }
 
 METHOD(void, getModVars)(JNIEnv* env, jobject, jobject modVars) {
-  guarded("getModVars", [&]() {
-    if (!checkBackend(env, "getModVars")) return;
-    isOpenMpt() ? openmpt_getModVars(env, modVars) : xmp_getModVars(env, modVars);
-  });
+  dispatch(env, "getModVars", openmpt_getModVars, xmp_getModVars, modVars);
 }
 
 // Both format lists are static library data, so this works for either backend at any time,
@@ -237,45 +204,28 @@ METHOD(jobjectArray, getFormats)(JNIEnv* env, jobject, jint backend) {
 }
 
 METHOD(void, getChannelData)(JNIEnv* env, jobject, jobject channelInfo) {
-  guarded("getChannelData", [&]() {
-    if (!checkBackend(env, "getChannelData")) return;
-    isOpenMpt() ? openmpt_getChannelData(env, channelInfo) : xmp_getChannelData(env, channelInfo);
-  });
+  dispatch(env, "getChannelData", openmpt_getChannelData, xmp_getChannelData, channelInfo);
 }
 
 METHOD(jint, getPatternRows)(JNIEnv* env, jobject, jint pat) {
-  return guarded("getPatternRows", 0, [&]() -> jint {
-    if (!checkBackend(env, "getPatternRows")) return 0;
-    return isOpenMpt() ? openmpt_getPatternRows(env, pat) : xmp_getPatternRows(env, pat);
-  });
+  return dispatch(env, "getPatternRows", 0, openmpt_getPatternRows, xmp_getPatternRows, pat);
 }
 
 METHOD(void, getPatternRow)(JNIEnv* env, jobject, jint pat, jint row, jbyteArray rowNotes, jbyteArray rowInstruments, jbyteArray rowFxType, jbyteArray rowFxParm, jbyteArray rowFx2Type, jbyteArray rowFx2Parm) {
-  guarded("getPatternRow", [&]() {
-    if (!checkBackend(env, "getPatternRow")) return;
-    isOpenMpt() ? openmpt_getPatternRow(env, pat, row, rowNotes, rowInstruments, rowFxType, rowFxParm, rowFx2Type, rowFx2Parm)
-                : xmp_getPatternRow(env, pat, row, rowNotes, rowInstruments, rowFxType, rowFxParm, rowFx2Type, rowFx2Parm);
-  });
+  dispatch(env, "getPatternRow", openmpt_getPatternRow, xmp_getPatternRow, pat, row, rowNotes, rowInstruments, rowFxType, rowFxParm, rowFx2Type, rowFx2Parm);
 }
 
-METHOD(void, getSampleData)(JNIEnv* env, jobject, jboolean trigger, jint ins, jint key, jint period, jint chn, jint width, jbyteArray buffer) {
-  guarded("getSampleData", [&]() {
-    if (!checkBackend(env, "getSampleData")) return;
-    isOpenMpt() ? openmpt_getSampleData(env, trigger, ins, key, period, chn, width, buffer) : xmp_getSampleData(env, trigger, ins, key, period, chn, width, buffer);
-  });
+METHOD(void, getSampleData)(JNIEnv* env, jobject, jint chn, jint width, jbyteArray buffer) {
+  dispatch(env, "getSampleData", openmpt_getSampleData, xmp_getSampleData, chn, width, buffer);
 }
 
 METHOD(jboolean, setSequence)(JNIEnv* env, jobject, jint seq) {
-  return guarded("setSequence", JNI_FALSE, [&]() -> jboolean {
-    if (!checkBackend(env, "setSequence")) return JNI_FALSE;
-    return isOpenMpt() ? openmpt_setSequence(env, seq) : xmp_setSequence(env, seq);
-  });
+  return dispatch(env, "setSequence", JNI_FALSE, openmpt_setSequence, xmp_setSequence, seq);
 }
 
 METHOD(void, getAudioStats)(JNIEnv* env, jobject, jobject info) {
   guarded("getAudioStats", [&]() {
-    if (!checkBackend(env, "getAudioStats")) return;
-    isOpenMpt() ? openmpt_getAudioStats(env, info) : xmp_getAudioStats(env, info);
+    if (checkBackend(env, "getAudioStats")) publishAudioStats(env, info);
   });
 }
 

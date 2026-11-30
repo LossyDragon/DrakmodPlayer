@@ -6,9 +6,7 @@ import androidx.compose.material3.*
 import androidx.compose.material3.SheetValue.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.graphics.*
 import androidx.compose.ui.res.*
-import androidx.compose.ui.text.style.*
 import androidx.compose.ui.tooling.preview.*
 import androidx.compose.ui.unit.*
 import com.lossydragon.modplayer.R
@@ -71,31 +69,10 @@ private fun DurationItem(
     }
     val timeText = stringResource(R.string.subsong_item, duration.toLong().formatMs(), label)
 
-    ListItem(
-        modifier = Modifier.fillMaxWidth(),
+    SheetRow(
+        text = timeText,
+        isCurrent = isCurrentItem,
         onClick = { onItemClick(index) },
-        shapes = ListItemDefaults.shapes(
-            shape = MaterialTheme.shapes.small,
-            focusedShape = MaterialTheme.shapes.small,
-            pressedShape = MaterialTheme.shapes.small,
-        ),
-        colors = ListItemDefaults.colors(
-            containerColor = Color.Transparent
-        ),
-        content = {
-            Text(
-                text = timeText,
-                style = if (isCurrentItem) {
-                    MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                } else {
-                    MaterialTheme.typography.bodyMedium
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
         leadingContent = { RadioButton(selected = isCurrentItem, onClick = null) },
     )
 }

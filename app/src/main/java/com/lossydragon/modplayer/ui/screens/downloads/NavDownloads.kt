@@ -17,7 +17,6 @@ import com.lossydragon.modplayer.ui.components.rememberAppPreferences
 import com.lossydragon.modplayer.ui.screens.downloads.screen.DownloadHistoryScreen
 import com.lossydragon.modplayer.ui.screens.downloads.screen.DownloadModuleScreen
 import com.lossydragon.modplayer.ui.screens.downloads.screen.DownloadResultScreen
-import com.lossydragon.modplayer.ui.screens.downloads.screen.ResultRequest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -51,6 +50,17 @@ fun NavDownloads(
         getApiKeyFlow().map { it.isNotBlank() }
     }
 
+    val results: @Composable (ResultRequest) -> Unit = { request ->
+        DownloadResultScreen(
+            modifier = modifier,
+            viewModel = downloadsViewModel,
+            request = request,
+            onBack = backStack::removeLastOrNull,
+            onModuleClick = { backStack.add(NavKeyDownload.Module(it)) },
+            onArtistClick = { id, alias -> backStack.add(NavKeyDownload.Artist(id, alias)) },
+        )
+    }
+
     NavDisplay(
         backStack = backStack,
         onBack = { backStack.removeLastOrNull() },
@@ -82,30 +92,12 @@ fun NavDownloads(
                 )
             }
 
-            entry<NavKeyDownload.SearchResult> { key ->
-                DownloadResultScreen(
-                    modifier = modifier,
-                    viewModel = downloadsViewModel,
-                    request = ResultRequest.Search(key.query, key.type),
-                    onBack = backStack::removeLastOrNull,
-                    onModuleClick = { backStack.add(NavKeyDownload.Module(it)) },
-                    onArtistClick = { id, alias ->
-                        backStack.add(NavKeyDownload.Artist(id, alias))
-                    },
-                )
+            entry<NavKeyDownload.SearchResult> {
+                results(ResultRequest.Search(it.query, it.type))
             }
 
-            entry<NavKeyDownload.Artist> { key ->
-                DownloadResultScreen(
-                    modifier = modifier,
-                    viewModel = downloadsViewModel,
-                    request = ResultRequest.Artist(key.id, key.alias),
-                    onBack = backStack::removeLastOrNull,
-                    onModuleClick = { backStack.add(NavKeyDownload.Module(it)) },
-                    onArtistClick = { id, alias ->
-                        backStack.add(NavKeyDownload.Artist(id, alias))
-                    },
-                )
+            entry<NavKeyDownload.Artist> {
+                results(ResultRequest.Artist(it.id, it.alias))
             }
 
             entry<NavKeyDownload.Module> { key ->

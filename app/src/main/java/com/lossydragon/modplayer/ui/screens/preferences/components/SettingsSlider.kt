@@ -5,7 +5,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.*
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.*
 import com.alorma.compose.settings.ui.core.LocalSettingsGroupEnabled
@@ -18,30 +17,20 @@ fun SettingsSlider(
     value: Float,
     onValueChange: (Float) -> Unit,
     title: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
     enabled: Boolean = LocalSettingsGroupEnabled.current,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     steps: Int = 0,
-    onValueChangeFinished: (() -> Unit)? = null,
-    icon: @Composable (() -> Unit)? = null,
     subtitle: @Composable (() -> Unit)? = null,
     action: (@Composable () -> Unit)? = null,
-    sliderColors: SliderColors = SliderDefaults.colors(),
     colors: ListItemColors = SettingsTileDefaults.colors(),
-    shapes: ListItemShapes = SettingsTileDefaults.shapes(),
-    elevation: ListItemElevation = SettingsTileDefaults.elevation(),
-    semanticProperties: SemanticsPropertyReceiver.() -> Unit = {}
+    shapes: ListItemShapes = SettingsTileDefaults.shapes()
 ) {
     SegmentedListItem(
         onClick = {}, // no row-level click; slider handles its own interaction
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics(properties = semanticProperties)
-            .then(modifier),
+        modifier = Modifier.fillMaxWidth(),
         shapes = shapes,
         enabled = enabled,
         content = title,
-        leadingContent = icon,
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 subtitle?.invoke()
@@ -62,13 +51,10 @@ fun SettingsSlider(
                         state.value = it
                         onValueChange(it)
                     },
-                    onValueChangeFinished = onValueChangeFinished,
-                    colors = sliderColors,
                 )
             }
         },
         colors = colors,
-        elevation = elevation,
         trailingContent = action,
     )
 }

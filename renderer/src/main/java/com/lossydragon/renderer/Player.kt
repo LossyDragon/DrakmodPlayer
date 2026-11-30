@@ -23,16 +23,11 @@ object Player {
     /* player parameters */
     const val XMP_PLAYER_AMP = 0            /* Amplification factor */
     const val XMP_PLAYER_MIX = 1            /* Stereo mixing */
-    const val XMP_PLAYER_INTERP = 2         /* Interpolation type */
     const val XMP_PLAYER_DSP = 3            /* DSP effect flags */
     const val XMP_PLAYER_FLAGS = 4          /* Player flags */
     const val XMP_PLAYER_CFLAGS = 5         /* Player flags for current module */
-    const val XMP_PLAYER_SMPCTL = 6         /* Sample control flags */
     const val XMP_PLAYER_VOLUME = 7         /* Player module volume */
-    const val XMP_PLAYER_SMIX_VOLUME = 9    /* SMIX volume */
     const val XMP_PLAYER_DEFPAN = 10        /* Default pan setting */
-    const val XMP_PLAYER_MODE = 11          /* Player personality */
-    const val XMP_PLAYER_VOICES = 13        /* Maximum number of mixer voices */
 
     /* interpolation types */
     const val XMP_INTERP_NEAREST = 0    /* Nearest neighbor */
@@ -62,9 +57,6 @@ object Player {
     const val OBOE_AUDIO_API_UNSPECIFIED = -1
 
     // Default Values
-
-    val volumeBoostRange = 0..3
-    val interpolationTypes = listOf(XMP_INTERP_NEAREST, XMP_INTERP_LINEAR, XMP_INTERP_SPLINE)
 
     const val DEFAULT_BUFFER_MS = 400
     const val DEFAULT_SAMPLE_RATE = 44100
@@ -101,7 +93,7 @@ object Player {
     external fun getPatternRow(pat: Int, row: Int, rowNotes: ByteArray, rowInstruments: ByteArray, rowFxType: ByteArray, rowFxParm: ByteArray, rowFx2Type: ByteArray, rowFx2Parm: ByteArray)
     external fun getPatternRows(pat: Int): Int
     external fun getPlayer(parm: Int): Int
-    external fun getSampleData(trigger: Boolean, ins: Int, key: Int, period: Int, chn: Int, width: Int, buffer: ByteArray?)
+    external fun getSampleData(chn: Int, width: Int, buffer: ByteArray?)
     external fun hasAudioDisconnected(): Boolean
     external fun hasModuleEnded(): Boolean
     external fun init(rate: Int, ms: Int, perfMode: Int, channels: Int, audioApi: Int, flags: Int): Boolean
