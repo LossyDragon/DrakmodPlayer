@@ -74,6 +74,8 @@ class AutoBrowseCallback(
     }
     private var activeSearchJob: Job? = null
 
+    private val skipKeyHold = SkipKeyHold(player, scope)
+
     /** Every parent a browser subscribed to; notifying one nobody watches any more is a no-op. */
     private val subscribedParents = ConcurrentHashMap.newKeySet<String>()
 
@@ -113,7 +115,10 @@ class AutoBrowseCallback(
         return Futures.immediateFuture(result.build())
     }
 
-    /** Logging only: which key a head unit or headset sends, and whether it repeats when held. */
+    /**
+     * Next and previous go through [skipKeyHold] so holding one scrubs. The notification's
+     * buttons cannot be held and send no key-up, so they keep Media3's immediate skip.
+     */
     override fun onMediaButtonEvent(
         session: MediaSession,
         controllerInfo: MediaSession.ControllerInfo,
@@ -125,12 +130,18 @@ class AutoBrowseCallback(
             KeyEvent::class.java
         )
         Timber.d(
-            "session media button: from=${controllerInfo.packageName} " +
-                "key=${key?.let { KeyEvent.keyCodeToString(it.keyCode) }} " +
-                "action=${key?.action} repeat=${key?.repeatCount} " +
-                "downTime=${key?.downTime} eventTime=${key?.eventTime}"
+            "session media button: from=%s key=%s action=%s repeat=%s downTime=%s eventTime=%s",
+            controllerInfo.packageName,
+            key?.let { KeyEvent.keyCodeToString(it.keyCode) },
+            key?.action,
+            key?.repeatCount,
+            key?.downTime,
+            key?.eventTime
         )
-        return super.onMediaButtonEvent(session, controllerInfo, intent)
+        val handled = key != null &&
+            !session.isMediaNotificationController(controllerInfo) &&
+            skipKeyHold.onKey(key)
+        return handled || super.onMediaButtonEvent(session, controllerInfo, intent)
     }
 
     /** Logging only: every player command a controller sends, before the player sees it. */
