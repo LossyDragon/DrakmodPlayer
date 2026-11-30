@@ -366,6 +366,10 @@ class ModPlayer(
         positionMs: Long,
         seekCommand: Int
     ): ListenableFuture<*> {
+        Timber.d(
+            "handleSeek: ${playerCommandName(seekCommand)} index=$mediaItemIndex " +
+                "positionMs=$positionMs currentMs=${currentPositionForUi()} phase=$phase"
+        )
         when (seekCommand) {
             COMMAND_SEEK_TO_NEXT,
             COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> next()
@@ -387,6 +391,7 @@ class ModPlayer(
 
     /** Media3 contract: stop playback, keep the timeline. The queue is cleared only via the queue commands. */
     override fun handleStop(): ListenableFuture<*> {
+        Timber.d("handleStop: phase=$phase")
         setPlayWhenReadyInternal(false)
         goIdle(0L)
         engine.post { engine.stop() }
@@ -832,6 +837,25 @@ class ModPlayer(
         .setMediaId(AutoMediaId.file(filePath)) // same id scheme as the Auto browse tree
         .setMediaMetadata(metadata)
         .build()
+}
+
+/** For logs. */
+internal fun playerCommandName(command: Int): String = when (command) {
+    Player.COMMAND_PLAY_PAUSE -> "PLAY_PAUSE"
+    Player.COMMAND_PREPARE -> "PREPARE"
+    Player.COMMAND_STOP -> "STOP"
+    Player.COMMAND_SEEK_TO_DEFAULT_POSITION -> "SEEK_TO_DEFAULT_POSITION"
+    Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM -> "SEEK_IN_CURRENT_MEDIA_ITEM"
+    Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> "SEEK_TO_PREVIOUS_MEDIA_ITEM"
+    Player.COMMAND_SEEK_TO_PREVIOUS -> "SEEK_TO_PREVIOUS"
+    Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> "SEEK_TO_NEXT_MEDIA_ITEM"
+    Player.COMMAND_SEEK_TO_NEXT -> "SEEK_TO_NEXT"
+    Player.COMMAND_SEEK_TO_MEDIA_ITEM -> "SEEK_TO_MEDIA_ITEM"
+    Player.COMMAND_SEEK_BACK -> "SEEK_BACK"
+    Player.COMMAND_SEEK_FORWARD -> "SEEK_FORWARD"
+    Player.COMMAND_SET_SHUFFLE_MODE -> "SET_SHUFFLE_MODE"
+    Player.COMMAND_SET_REPEAT_MODE -> "SET_REPEAT_MODE"
+    else -> "COMMAND_$command"
 }
 
 internal fun Context.drawableUri(resId: Int): Uri = "android.resource://$packageName/$resId".toUri()

@@ -21,6 +21,9 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.tooling.preview.*
 import androidx.compose.ui.tooling.preview.datasource.*
 import androidx.compose.ui.unit.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.lossydragon.modplayer.R
 import com.lossydragon.modplayer.ui.theme.AppTheme
 import com.lossydragon.renderer.Player
@@ -98,6 +101,7 @@ fun ChannelView(
 ) {
     val view = LocalView.current
     val resources = LocalResources.current
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     val ci = remember(numChannels) { ChannelInfo() }
     val drawCi = remember(numChannels) { ChannelInfo() }
@@ -155,28 +159,32 @@ fun ChannelView(
             }
         }
 
-        while (isActive) {
-            // Once even when paused, so a view opened then shows the channels as they stand.
-            if (isPlayingState.value || drawTick == 0) {
-                withContext(Dispatchers.Default) {
-                    Player.getChannelData(ci)
-                    for (i in 0 until numChannels) {
-                        if (ci.periods[i] <= 0 || (ci.volumes[i] == 0 && ci.finalVols[i] == 0)) {
-                            liveWave[i].fill(0)
-                        } else {
-                            Player.getSampleData(i, WAVEFORM_SAMPLES, liveWave[i])
+        // Stops polling while the activity is stopped (screen off, app in background).
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (isActive) {
+                // Once even when paused, so a view opened then shows the channels as they stand.
+                if (isPlayingState.value || drawTick == 0) {
+                    withContext(Dispatchers.Default) {
+                        Player.getChannelData(ci)
+                        for (i in 0 until numChannels) {
+                            val silent = ci.volumes[i] == 0 && ci.finalVols[i] == 0
+                            if (ci.periods[i] <= 0 || silent) {
+                                liveWave[i].fill(0)
+                            } else {
+                                Player.getSampleData(i, WAVEFORM_SAMPLES, liveWave[i])
+                            }
                         }
                     }
+                    for (i in 0 until numChannels) liveWave[i].copyInto(drawWave[i])
+                    ci.periods.copyInto(drawCi.periods)
+                    ci.volumes.copyInto(drawCi.volumes)
+                    ci.finalVols.copyInto(drawCi.finalVols)
+                    ci.pans.copyInto(drawCi.pans)
+                    ci.instruments.copyInto(drawCi.instruments)
+                    drawTick++
                 }
-                for (i in 0 until numChannels) liveWave[i].copyInto(drawWave[i])
-                ci.periods.copyInto(drawCi.periods)
-                ci.volumes.copyInto(drawCi.volumes)
-                ci.finalVols.copyInto(drawCi.finalVols)
-                ci.pans.copyInto(drawCi.pans)
-                ci.instruments.copyInto(drawCi.instruments)
-                drawTick++
+                delay(20.milliseconds)
             }
-            delay(20.milliseconds)
         }
     }
 

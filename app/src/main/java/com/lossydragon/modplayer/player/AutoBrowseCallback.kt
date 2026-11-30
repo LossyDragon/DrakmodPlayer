@@ -1,10 +1,13 @@
 package com.lossydragon.modplayer.player
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
+import android.view.KeyEvent
 import androidx.annotation.OptIn
+import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -101,9 +104,47 @@ class AutoBrowseCallback(
         session: MediaSession,
         controller: MediaSession.ControllerInfo
     ): ListenableFuture<MediaSession.ConnectionResult> {
+        Timber.d(
+            "session connect: ${controller.packageName} trusted=${controller.isTrusted} " +
+                "version=${controller.controllerVersion}"
+        )
         val result = MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
         if (controller.isTrusted) result.setAvailableSessionCommands(SessionButtons.sessionCommands)
         return Futures.immediateFuture(result.build())
+    }
+
+    /** Logging only: which key a head unit or headset sends, and whether it repeats when held. */
+    override fun onMediaButtonEvent(
+        session: MediaSession,
+        controllerInfo: MediaSession.ControllerInfo,
+        intent: Intent
+    ): Boolean {
+        val key = IntentCompat.getParcelableExtra(
+            intent,
+            Intent.EXTRA_KEY_EVENT,
+            KeyEvent::class.java
+        )
+        Timber.d(
+            "session media button: from=${controllerInfo.packageName} " +
+                "key=${key?.let { KeyEvent.keyCodeToString(it.keyCode) }} " +
+                "action=${key?.action} repeat=${key?.repeatCount} " +
+                "downTime=${key?.downTime} eventTime=${key?.eventTime}"
+        )
+        return super.onMediaButtonEvent(session, controllerInfo, intent)
+    }
+
+    /** Logging only: every player command a controller sends, before the player sees it. */
+    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+    override fun onPlayerCommandRequest(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        playerCommand: Int
+    ): Int {
+        Timber.d(
+            "session player command: ${playerCommandName(playerCommand)} " +
+                "from=${controller.packageName} positionMs=${player.currentPosition}"
+        )
+        return super.onPlayerCommandRequest(session, controller, playerCommand)
     }
 
     override fun onCustomCommand(
@@ -112,6 +153,9 @@ class AutoBrowseCallback(
         customCommand: SessionCommand,
         args: Bundle
     ): ListenableFuture<SessionResult> {
+        Timber.d(
+            "session custom command: ${customCommand.customAction} from=${controller.packageName}"
+        )
         if (!SessionButtons.handle(customCommand, player)) {
             return super.onCustomCommand(session, controller, customCommand, args)
         }

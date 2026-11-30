@@ -11,7 +11,10 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.tooling.preview.*
 import androidx.compose.ui.unit.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.lossydragon.modplayer.player.PlaybackStatus
 import com.lossydragon.modplayer.player.PlayerUiState
 import com.lossydragon.modplayer.ui.theme.AppTheme
@@ -77,29 +80,32 @@ private fun ChannelInfo(
     val channelInfoBuffer = remember { ChannelInfo() }
     var channelSnapshot by remember { mutableStateOf(ChannelInfo()) }
     val isPlayingState = rememberUpdatedState(isPlaying)
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     LaunchedEffect(numChannels) {
         if (numChannels == 0) return@LaunchedEffect
-        while (isActive) {
-            if (isPlayingState.value) {
-                withContext(Dispatchers.Default) {
-                    Player.getChannelData(channelInfoBuffer)
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (isActive) {
+                if (isPlayingState.value) {
+                    withContext(Dispatchers.Default) {
+                        Player.getChannelData(channelInfoBuffer)
+                    }
+                    channelSnapshot = ChannelInfo(
+                        volumes = channelInfoBuffer.volumes.copyOf(),
+                        finalVols = channelInfoBuffer.finalVols.copyOf(),
+                        pans = channelInfoBuffer.pans.copyOf(),
+                        instruments = channelInfoBuffer.instruments.copyOf(),
+                        keys = channelInfoBuffer.keys.copyOf(),
+                        periods = channelInfoBuffer.periods.copyOf(),
+                        holdVols = channelInfoBuffer.holdVols.copyOf(),
+                        positions = channelInfoBuffer.positions.copyOf(),
+                        pitchbends = channelInfoBuffer.pitchbends.copyOf(),
+                        notes = channelInfoBuffer.notes.copyOf(),
+                        samples = channelInfoBuffer.samples.copyOf(),
+                    )
                 }
-                channelSnapshot = ChannelInfo(
-                    volumes = channelInfoBuffer.volumes.copyOf(),
-                    finalVols = channelInfoBuffer.finalVols.copyOf(),
-                    pans = channelInfoBuffer.pans.copyOf(),
-                    instruments = channelInfoBuffer.instruments.copyOf(),
-                    keys = channelInfoBuffer.keys.copyOf(),
-                    periods = channelInfoBuffer.periods.copyOf(),
-                    holdVols = channelInfoBuffer.holdVols.copyOf(),
-                    positions = channelInfoBuffer.positions.copyOf(),
-                    pitchbends = channelInfoBuffer.pitchbends.copyOf(),
-                    notes = channelInfoBuffer.notes.copyOf(),
-                    samples = channelInfoBuffer.samples.copyOf(),
-                )
+                delay(50.milliseconds)
             }
-            delay(50.milliseconds)
         }
     }
 

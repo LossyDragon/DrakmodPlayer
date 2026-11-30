@@ -179,7 +179,9 @@ class PlayerViewModel(
     fun playAtIndex(index: Int) = player.jumpToIndex(index)
 
     fun toggleShuffle() {
-        player.shuffleModeEnabled = !state.value.isShuffle
+        val value = !state.value.isShuffle
+        player.shuffleModeEnabled = value
+        viewModelScope.launch { prefs.setGlobalShuffle(value) }
     }
 
     fun toggleLoop() {
