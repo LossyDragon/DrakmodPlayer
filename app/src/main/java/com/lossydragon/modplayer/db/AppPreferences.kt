@@ -195,6 +195,10 @@ open class AppPreferences(context: Context) {
     fun getVolumeBoostFlow() = flow(volumeBoost, Player.DEFAULT_VOLUME_BOOST)
     suspend fun setVolumeBoost(v: Int) = set(volumeBoost, v)
 
+    private val preciseSeek = booleanPreferencesKey("precise_seek")
+    fun getPreciseSeekFlow() = flow(preciseSeek, false)
+    suspend fun setPreciseSeek(v: Boolean) = set(preciseSeek, v)
+
     private val playerFormat = intPreferencesKey("player_format")
     fun getPlayerFormatFlow(): Flow<Int> = flow(playerFormat, 0)
     suspend fun setPlayerFormat(v: Int) = set(playerFormat, v)

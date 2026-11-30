@@ -434,7 +434,7 @@ jint openmpt_releaseModule(JNIEnv* env) {
   return 0;
 }
 
-jint openmpt_seek(JNIEnv* env, jint time) {
+jint openmpt_seek(JNIEnv* env, jint time, jboolean /*precise*/) {
   OpenMptState& state = OpenMptState::instance();
   RenderPause pause;
   std::lock_guard<std::mutex> lock(state.mutex);

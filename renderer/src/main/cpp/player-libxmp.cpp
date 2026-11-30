@@ -359,13 +359,13 @@ jint xmp_releaseModule(JNIEnv* env) {
   return 0;
 }
 
-jint xmp_seek(JNIEnv* env, jint time) {
+jint xmp_seek(JNIEnv* env, jint time, jboolean precise) {
   XmpPlayerState& state = XmpPlayerState::instance();
   RenderPause pause;
   std::unique_lock<std::mutex> lock = state.lock();
   if (!state.ctx) return -1;
   g_frame.reset(); // show the new position at once instead of the buffered tail
-  return xmp_seek_time(state.ctx, time);
+  return precise ? xmp_seek_time_frame(state.ctx, time) : xmp_seek_time(state.ctx, time);
 }
 
 jint xmp_setPlayer(JNIEnv* env, jint parm, jint value) {

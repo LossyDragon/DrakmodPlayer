@@ -154,7 +154,13 @@ class PlayerEngine(
         )
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
+    /** libxmp only: seek to the exact time, not the start of the pattern holding it. */
+    @Volatile
+    private var preciseSeek = false
+
     init {
+        prefs.getPreciseSeekFlow().onEach { preciseSeek = it }.launchIn(scope)
+
         // Settings that take effect on a running player are re-applied on every change.
         enginePrefs.filterNotNull().onEach { p ->
             post { if (initialized) applyRuntimeSettings(p) }
@@ -228,7 +234,7 @@ class PlayerEngine(
 
     override fun seek(posMs: Int) {
         if (!initialized) return
-        Player.seek(posMs)
+        Player.seek(posMs, preciseSeek)
         positionMs.value = posMs.toLong()
     }
 

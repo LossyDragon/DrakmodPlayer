@@ -149,6 +149,7 @@ fun PreferenceXmp(
     val interp by prefs.collectPref(Player.DEFAULT_INTERPOLATION) { getInterpolationTypeFlow() }
     val volume by prefs.collectPref(Player.DEFAULT_PLAYER_VOLUME) { getPlayerVolumeFlow() }
     val boost by prefs.collectPref(Player.DEFAULT_VOLUME_BOOST) { getVolumeBoostFlow() }
+    val preciseSeek by prefs.collectPref(false) { getPreciseSeekFlow() }
 
     var isFlagsShowing by remember { mutableStateOf(false) }
     if (isFlagsShowing) {
@@ -195,14 +196,14 @@ fun PreferenceXmp(
                     key.toIntOrNull()?.let { scope.launch { prefs.setSampleRate(it) } }
                 },
                 colors = colors,
-                shapes = ListItemDefaults.segmentedShapes(0, 10),
+                shapes = ListItemDefaults.segmentedShapes(0, 11),
             )
             SettingsMenuLink(
                 title = { Text(text = stringResource(R.string.pref_output_format)) },
                 subtitle = { Text(text = stringResource(R.string.pref_output_format_desc)) },
                 action = { Text(text = formatFlagsLabel(resource, formatFlags)) },
                 colors = colors,
-                shapes = ListItemDefaults.segmentedShapes(1, 10),
+                shapes = ListItemDefaults.segmentedShapes(1, 11),
                 onClick = { showFormatDialog = true },
             )
             ChoicePreference(
@@ -217,7 +218,7 @@ fun PreferenceXmp(
                     key.toIntOrNull()?.let { scope.launch { prefs.setInterpolationType(it) } }
                 },
                 colors = colors,
-                shapes = ListItemDefaults.segmentedShapes(2, 10),
+                shapes = ListItemDefaults.segmentedShapes(2, 11),
             )
             SettingsMenuLink(
                 title = { Text(text = stringResource(R.string.pref_flags)) },
@@ -232,7 +233,7 @@ fun PreferenceXmp(
                     Text(text = text)
                 },
                 colors = colors,
-                shapes = ListItemDefaults.segmentedShapes(3, 10),
+                shapes = ListItemDefaults.segmentedShapes(3, 11),
                 onClick = { isFlagsShowing = true }
             )
             SettingsSwitch(
@@ -246,7 +247,15 @@ fun PreferenceXmp(
                     }
                 },
                 colors = colors,
-                shapes = ListItemDefaults.segmentedShapes(4, 10),
+                shapes = ListItemDefaults.segmentedShapes(4, 11),
+            )
+            SettingsSwitch(
+                title = { Text(text = stringResource(R.string.pref_precise_seek)) },
+                subtitle = { Text(text = stringResource(R.string.pref_precise_seek_desc)) },
+                state = preciseSeek,
+                onCheckedChange = { enabled -> scope.launch { prefs.setPreciseSeek(enabled) } },
+                colors = colors,
+                shapes = ListItemDefaults.segmentedShapes(5, 11),
             )
             SettingsSlider(
                 title = { Text(text = stringResource(R.string.pref_buffer_ms)) },
@@ -257,7 +266,7 @@ fun PreferenceXmp(
                 valueRange = Player.MIN_BUFFER_MS.toFloat()..Player.MAX_BUFFER_MS.toFloat(),
                 value = bufferMs.toFloat(),
                 onValueChange = { scope.launch { prefs.setBufferMs(it.toInt()) } },
-                shapes = ListItemDefaults.segmentedShapes(5, 10),
+                shapes = ListItemDefaults.segmentedShapes(6, 11),
             )
             SettingsSlider(
                 title = { Text(text = stringResource(R.string.pref_volume)) },
@@ -268,7 +277,7 @@ fun PreferenceXmp(
                 valueRange = 0f..100f,
                 value = volume.toFloat(),
                 onValueChange = { scope.launch { prefs.setPlayerVolume(it.toInt()) } },
-                shapes = ListItemDefaults.segmentedShapes(6, 10),
+                shapes = ListItemDefaults.segmentedShapes(7, 11),
             )
             SettingsSlider(
                 title = { Text(text = stringResource(R.string.pref_boost)) },
@@ -279,7 +288,7 @@ fun PreferenceXmp(
                 valueRange = 0f..3f,
                 value = boost.toFloat(),
                 onValueChange = { scope.launch { prefs.setVolumeBoost(it.toInt()) } },
-                shapes = ListItemDefaults.segmentedShapes(7, 10),
+                shapes = ListItemDefaults.segmentedShapes(8, 11),
             )
             SettingsSlider(
                 title = { Text(text = stringResource(R.string.pref_stereo_mix)) },
@@ -290,7 +299,7 @@ fun PreferenceXmp(
                 valueRange = -100f..100f,
                 value = mix.toFloat(),
                 onValueChange = { scope.launch { prefs.setStereoMix(it.toInt()) } },
-                shapes = ListItemDefaults.segmentedShapes(8, 10),
+                shapes = ListItemDefaults.segmentedShapes(9, 11),
             )
             SettingsSlider(
                 title = { Text(text = stringResource(R.string.pref_pan)) },
@@ -301,7 +310,7 @@ fun PreferenceXmp(
                 valueRange = 0f..100f,
                 value = pan.toFloat(),
                 onValueChange = { scope.launch { prefs.setDefaultPan(it.toInt()) } },
-                shapes = ListItemDefaults.segmentedShapes(9, 10),
+                shapes = ListItemDefaults.segmentedShapes(10, 11),
             )
         }
     )

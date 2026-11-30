@@ -167,8 +167,8 @@ METHOD(void, setLoopMode)(JNIEnv* env, jobject, jboolean loop) {
   dispatch(env, "setLoopMode", openmpt_setLoopMode, xmp_setLoopMode, loop);
 }
 
-METHOD(jint, seek)(JNIEnv* env, jobject, jint time) {
-  return dispatch(env, "seek", -1, openmpt_seek, xmp_seek, time);
+METHOD(jint, seek)(JNIEnv* env, jobject, jint time, jboolean precise) {
+  return dispatch(env, "seek", -1, openmpt_seek, xmp_seek, time, precise);
 }
 
 METHOD(jint, mute)(JNIEnv* env, jobject, jint chn, jint status) {

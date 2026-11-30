@@ -183,6 +183,8 @@
     <string name="pref_buffer_ms_desc">Audio buffer size. Smaller = lower latency but risk of glitches. Applies on next track.</string>
     <string name="pref_dsp">Lowpass Filter</string>
     <string name="pref_dsp_desc">Lowpass DSP smoothing high frequencies.</string>
+    <string name="pref_precise_seek">Precise Seeking</string>
+    <string name="pref_precise_seek_desc">Seek to the exact time instead of the start of the pattern. Slower on long patterns. libopenmpt always seeks precisely.</string>
     <string name="pref_export_logs">Export Logs</string>
     <string name="pref_export_logs_desc">Save current log file to Downloads</string>
     <string name="pref_flags">Player Flags</string>
