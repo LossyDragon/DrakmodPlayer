@@ -3,13 +3,13 @@ package com.lossydragon.modplayer.player
 import android.view.KeyEvent
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import timber.log.Timber
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Makes a held next/previous key scrub through the current item instead of skipping.
