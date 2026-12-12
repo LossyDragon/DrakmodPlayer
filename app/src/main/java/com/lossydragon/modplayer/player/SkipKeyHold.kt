@@ -74,9 +74,10 @@ internal class SkipKeyHold(private val player: Player, private val scope: Corout
     private fun release(keyCode: Int) {
         if (pendingKey != keyCode) return
 
+        val wasScrubbing = scrubbing
         reset()
 
-        if (!scrubbing) {
+        if (!wasScrubbing) {
             Timber.d("skip key ${name(keyCode)}: tapped, skipping")
             skip(keyCode)
         } else {
