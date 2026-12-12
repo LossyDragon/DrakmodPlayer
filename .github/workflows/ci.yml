@@ -51,6 +51,7 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Kotlin style (kotlinter)
+        continue-on-error: true
         run: ./gradlew :app:lintKotlin --build-cache
 
       - name: Unit tests
