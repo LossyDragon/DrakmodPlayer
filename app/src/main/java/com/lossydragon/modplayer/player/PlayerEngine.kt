@@ -48,6 +48,9 @@ class PlayerEngine(
         const val DUCK_PERCENT = 70
         const val MAX_CHANNELS = 64
         const val POLL_MS = 20L
+
+        /** Nobody is drawing frame info (screen off, Android Auto). */
+        const val POLL_IDLE_MS = 100L
     }
 
     private val executor = Executors.newSingleThreadExecutor { Thread(it, "ModPlayerEngine") }
@@ -275,9 +278,18 @@ class PlayerEngine(
         val result = Player.setSequence(index)
         Timber.d("setSequence: index=$index result=$result")
         if (result) {
-            modVarsFlow.value = readModVars()
+            val mv = readModVars()
+            modVarsFlow.value = mv
             positionMs.value = 0L
             currentSequenceFlow.value = index
+            // The poll thread publishes nothing while paused.
+            if (paused) {
+                frameInfoFlow.value = frameInfoFlow.value.copy(
+                    time = 0,
+                    totalTime = mv.sequenceDuration(index),
+                    sequence = index,
+                )
+            }
         }
         return result
     }
@@ -491,7 +503,8 @@ class PlayerEngine(
     private fun pollLoop() {
         while (!stopRequest) {
             try {
-                Thread.sleep(POLL_MS)
+                val observed = frameInfoFlow.subscriptionCount.value > 0
+                Thread.sleep(if (observed) POLL_MS else POLL_IDLE_MS)
 
                 // Before the pause gate: a route change while paused must not go unnoticed.
                 if (Player.hasAudioDisconnected()) {

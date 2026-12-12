@@ -158,7 +158,10 @@ class ModPlayer(
     // --- public API used by the UI --------------------------------------------------------
 
     /** Switches to sequence [index] of the loaded module. */
-    fun setSequence(index: Int) = engine.post { engine.setSequence(index) }
+    fun setSequence(index: Int) = engine.post {
+        // Paused has no position ticker to pick up the new duration.
+        if (engine.setSequence(index)) mainHandler.post { invalidateState() }
+    }
 
     /** Switches to the next sequence of the loaded module, wrapping to the first. */
     fun nextSequence() {
@@ -501,6 +504,7 @@ class ModPlayer(
             }
 
             QueueStep.Park -> {
+                pauseEngine()
                 phase = Phase.ENDED
                 resumePositionMs = 0L
                 // Nothing will auto-start; the UI must show a play button again.
