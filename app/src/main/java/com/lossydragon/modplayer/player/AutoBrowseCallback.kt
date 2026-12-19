@@ -67,6 +67,10 @@ class AutoBrowseCallback(
     private val fileArtwork = context.drawableUri(R.drawable.aa_file)
     private val folderArtwork = context.drawableUri(R.drawable.aa_folder)
 
+    /** As bytes: Auto tints a resource URI on a grid tile into a blank square. */
+    private val shuffleArtwork by lazy { drawableBytes(R.drawable.aa_shuffle) }
+    private val playAllArtwork by lazy { drawableBytes(R.drawable.aa_play_all) }
+
     /** Results of the most recent searches, served page by page from [onGetSearchResult]. */
     private val searchResultsCache = object : LinkedHashMap<String, List<MediaItem>>() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<MediaItem>>?) =
@@ -575,12 +579,12 @@ class AutoBrowseCallback(
         buildPlayableItem(
             id = AutoMediaId.SHUFFLE_ALL,
             title = context.getString(R.string.auto_shuffle_all),
-            artworkUri = context.drawableUri(R.drawable.aa_shuffle)
+            artworkData = shuffleArtwork
         ),
         buildPlayableItem(
             id = AutoMediaId.PLAY_ALL,
             title = context.getString(R.string.auto_play_all),
-            artworkUri = context.drawableUri(R.drawable.aa_play_all)
+            artworkData = playAllArtwork
         )
     )
 
@@ -630,6 +634,10 @@ class AutoBrowseCallback(
         return ImmutableList.copyOf(subList(from.toInt(), to.toInt()))
     }
 
+    // Called by lazy {} to precache the icons
+    private fun drawableBytes(resId: Int): ByteArray =
+        context.resources.openRawResource(resId).use { it.readBytes() }
+
     private fun buildBrowsableItem(
         id: String,
         title: String,
@@ -663,6 +671,7 @@ class AutoBrowseCallback(
         title: String,
         uri: Uri? = null,
         artworkUri: Uri? = null,
+        artworkData: ByteArray? = null,
         module: ModuleEntity? = null
     ): MediaItem = MediaItem.Builder()
         .setMediaId(id)
@@ -679,6 +688,10 @@ class AutoBrowseCallback(
                 .setIsPlayable(true)
                 .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
                 .setArtworkUri(artworkUri)
+                .setArtworkData(
+                    artworkData,
+                    artworkData?.let { MediaMetadata.PICTURE_TYPE_FRONT_COVER }
+                )
                 .setExtras(module?.let(MediaItemExtras::of))
                 .build()
         )

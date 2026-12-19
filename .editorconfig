@@ -12,6 +12,7 @@ indent_size = 4
 klint_standard_function-signature = disabled
 ktlint_code_style = android_studio
 ktlint_function_naming_ignore_when_annotated_with = Composable
+ktlint_standard_blank-line-before-declaration = disabled
 ktlint_standard_comment-wrapping = disabled
 ktlint_standard_function-signature = disabled
 ktlint_standard_trailing-comma-on-call-site = disabled
