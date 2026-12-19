@@ -29,7 +29,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.runBlocking
@@ -104,14 +103,18 @@ class PlayerEngine(
     /** Everything the engine reads from preferences, as one snapshot. */
     private data class EnginePrefs(
         val audio: AudioConfig,
+        val mix: MixConfig,
         val playerFlags: Int,
+        val volume: Int,
+        val backend: RenderingBackend
+    )
+
+    private data class MixConfig(
         val defaultPan: Int,
         val volumeBoost: Int,
         val stereoMix: Int,
         val dsp: Int,
-        val interpolation: Int,
-        val volume: Int,
-        val backend: RenderingBackend
+        val interpolation: Int
     )
 
     /** Stream-level settings that only take effect by reopening the Oboe stream. */
@@ -126,35 +129,37 @@ class PlayerEngine(
     /** Config the current stream was opened with; null when no stream is open. */
     private var activeAudioConfig: AudioConfig? = null
 
+    private val audioConfig: Flow<AudioConfig> = combine(
+        prefs.getSampleRateFlow(),
+        prefs.getBufferMsFlow(),
+        prefs.getPlayerFormatFlow(),
+        prefs.getOboePerfModeFlow(),
+        prefs.getOboeAudioApiFlow(),
+    ) { sampleRate, bufferMs, format, perfMode, audioApi ->
+        AudioConfig(sampleRate, bufferMs, format, perfMode, audioApi)
+    }.combine(context.carProjectionFlow()) { audio, inCar ->
+        // A car has no use for low latency.
+        if (inCar) audio.copy(perfMode = Player.OBOE_PERFMODE_POWERSAVING) else audio
+    }
+
+    private val mixConfig: Flow<MixConfig> = combine(
+        prefs.getDefaultPanFlow(),
+        prefs.getVolumeBoostFlow(),
+        prefs.getStereoMixFlow(),
+        prefs.getDspEffectFlow(),
+        prefs.getInterpolationTypeFlow(),
+    ) { defaultPan, volumeBoost, stereoMix, dsp, interpolation ->
+        MixConfig(defaultPan, volumeBoost, stereoMix, dsp, interpolation)
+    }
+
     private val enginePrefs: StateFlow<EnginePrefs?> = combine(
-        listOf(
-            prefs.getSampleRateFlow(),
-            prefs.getBufferMsFlow(),
-            prefs.getPlayerFormatFlow(),
-            prefs.getOboePerfModeFlow(),
-            prefs.getOboeAudioApiFlow(),
-            prefs.getPlayerFlagsFlow(),
-            prefs.getDefaultPanFlow(),
-            prefs.getVolumeBoostFlow(),
-            prefs.getStereoMixFlow(),
-            prefs.getDspEffectFlow(),
-            prefs.getInterpolationTypeFlow(),
-            prefs.getPlayerVolumeFlow(),
-            prefs.getRenderingBackendFlow().map { it.id },
-        )
-    ) { v ->
-        EnginePrefs(
-            audio = AudioConfig(
-                sampleRate = v[0],
-                bufferMs = v[1],
-                format = v[2],
-                perfMode = v[3],
-                audioApi = v[4],
-            ),
-            playerFlags = v[5], defaultPan = v[6], volumeBoost = v[7], stereoMix = v[8],
-            dsp = v[9], interpolation = v[10], volume = v[11],
-            backend = RenderingBackend.fromId(v[12]),
-        )
+        audioConfig,
+        mixConfig,
+        prefs.getPlayerFlagsFlow(),
+        prefs.getPlayerVolumeFlow(),
+        prefs.getRenderingBackendFlow(),
+    ) { audio, mix, playerFlags, volume, backend ->
+        EnginePrefs(audio, mix, playerFlags, volume, backend)
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
     /** libxmp only: seek to the exact time, not the start of the pattern holding it. */
@@ -376,15 +381,15 @@ class PlayerEngine(
     }
 
     private fun applyPreLoadSettings(p: EnginePrefs) {
-        Player.setPlayer(Player.XMP_PLAYER_DEFPAN, p.defaultPan)
+        Player.setPlayer(Player.XMP_PLAYER_DEFPAN, p.mix.defaultPan)
     }
 
     private fun applyRuntimeSettings(p: EnginePrefs) {
-        Player.setPlayer(Player.XMP_PLAYER_AMP, p.volumeBoost)
+        Player.setPlayer(Player.XMP_PLAYER_AMP, p.mix.volumeBoost)
         applyPlayerFlags(p.playerFlags)
-        Player.setPlayer(Player.XMP_PLAYER_DSP, p.dsp)
-        Player.setResampler(ResamplerMode.fromId(p.interpolation).id)
-        Player.setPlayer(Player.XMP_PLAYER_MIX, p.stereoMix)
+        Player.setPlayer(Player.XMP_PLAYER_DSP, p.mix.dsp)
+        Player.setResampler(ResamplerMode.fromId(p.mix.interpolation).id)
+        Player.setPlayer(Player.XMP_PLAYER_MIX, p.mix.stereoMix)
         applyVolume(p.volume)
     }
 

@@ -3,6 +3,7 @@ java = "17"
 about-libs = "15.3.0" # https://mvnrepository.com/artifact/com.mikepenz.aboutlibraries.plugin.android/com.mikepenz.aboutlibraries.plugin.android.gradle.plugin
 activityCompose = "1.13.1" # https://mvnrepository.com/artifact/androidx.activity/activity-compose
 androidGradlePlugin = "9.5.3" # https://mvnrepository.com/artifact/com.android.application/com.android.application.gradle.plugin
+carApp = "1.8.0" # https://mvnrepository.com/artifact/androidx.car.app/app
 colorpickerCompose = "1.3.0" # https://mvnrepository.com/artifact/com.github.skydoves/colorpicker-compose
 composeBom = "2026.12.00" # https://mvnrepository.com/artifact/androidx.compose/compose-bom
 composeSettings = "3.5.0" # https://mvnrepository.com/artifact/com.github.alorma.compose-settings/ui-tiles-expressive/versions
@@ -46,7 +47,8 @@ compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 compose-ui-ui = { module = "androidx.compose.ui:ui" }
 
-aboutlibraries-compose-m3 = { module = "com.mikepenz:aboutlibraries-compose-m3", version.ref = "about-libs" }
+androidx-car-app = { module = "androidx.car.app:app", version.ref = "carApp" }
+aboutlibraries-compose-m3 ={ module = "com.mikepenz:aboutlibraries-compose-m3", version.ref = "about-libs" }
 androidx-lifecycle-viewmodel-navigation3 = { module = "androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "lifecycleViewmodel" }
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
 compose-settings-ui = { module = "com.github.alorma.compose-settings:ui-tiles", version.ref = "composeSettings" }

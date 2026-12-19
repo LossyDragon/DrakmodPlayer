@@ -123,6 +123,7 @@ dependencies {
     implementation(renderer)
 
     implementation(libs.aboutlibraries.compose.m3)
+    implementation(libs.androidx.car.app)
     implementation(libs.bundles.compose)
     implementation(libs.bundles.koin)
     implementation(libs.bundles.ktor)
