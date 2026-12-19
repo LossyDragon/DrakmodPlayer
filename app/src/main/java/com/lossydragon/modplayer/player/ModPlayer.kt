@@ -59,6 +59,8 @@ class ModPlayer(
 
         val DONE: ListenableFuture<*> = Futures.immediateVoidFuture()
 
+        const val HOLD_MS = 250L
+
         val COMMANDS: Player.Commands = Player.Commands.Builder().addAll(
             COMMAND_PLAY_PAUSE,
             COMMAND_PREPARE,
@@ -96,6 +98,13 @@ class ModPlayer(
     private var cachedDurationMs = -1L
 
     private var phase = Phase.IDLE
+
+    /** Keeps the previous item published while a quick load runs; Auto jumps on the placeholder. */
+    private var holdState = false
+    private val releaseHold = Runnable {
+        holdState = false
+        invalidateState()
+    }
 
     /** User intent, independent of whether the engine is actually rendering yet. */
     private var playWhenReady = false
@@ -261,6 +270,8 @@ class ModPlayer(
             engine.modVarsFlow.value.sequenceDuration(engine.currentSequenceFlow.value).toLong()
 
         val cached = cachedState
+        if (holdState && phase == Phase.LOADING && cached != null) return cached
+
         val builder = if (cached != null && !playlistDirty &&
             currentIndex == cachedIndex && durationMs == cachedDurationMs
         ) {
@@ -522,6 +533,10 @@ class ModPlayer(
     private fun startLoad(index: Int, startPositionMs: Long) {
         val file = queue.items.getOrNull(index) ?: return
         val generation = ++loadGeneration
+        if (!holdState && (phase == Phase.READY || phase == Phase.PLAYING)) {
+            holdState = true
+            mainHandler.postDelayed(releaseHold, HOLD_MS)
+        }
         phase = Phase.LOADING
         playerError = null
         loadedItem = null
@@ -539,6 +554,8 @@ class ModPlayer(
 
     private fun onLoadFinished(generation: Int, file: ModuleEntity, result: LoadResult) {
         if (generation != loadGeneration) return // superseded
+        holdState = false
+        mainHandler.removeCallbacks(releaseHold)
         when (result) {
             LoadResult.OK -> Unit
 
