@@ -7,6 +7,8 @@ A spiritual successor to [cmatsuoka/xmp-android](https://github.com/cmatsuoka/xm
 ### Build Status (CI builds)
 [![Build Signed Release APK](https://github.com/LossyDragon/DragonModPlayer/actions/workflows/release-build.yml/badge.svg?branch=master)](https://github.com/LossyDragon/DragonModPlayer/actions/workflows/release-build.yml)
 
+*Pre-release builds with the latest changes may be available on the [Releases](https://github.com/LossyDragon/DrakmodPlayer/releases) page.*
+
 ---
 ## Screenshots
 
