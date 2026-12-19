@@ -4,6 +4,7 @@ setlocal
 :: Configuration
 set ADB=%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe
 set DHU=%LOCALAPPDATA%\Android\Sdk\extras\google\auto\desktop-head-unit.exe
+set DHU_CONFIG=%~dp0headunit.ini
 
 :: Check ADB
 if not exist "%ADB%" (
@@ -46,7 +47,7 @@ echo [*] Port forwarded successfully.
 
 :: Launch DHU
 echo [*] Launching Desktop Head Unit...
-start "" "%DHU%"
+start "" "%DHU%" -c "%DHU_CONFIG%"
 
 echo [*] Done! Android Auto should connect shortly.
 exit /b 0
