@@ -56,8 +56,11 @@ interface Engine {
     /** Loads [file], opening the audio stream if needed. */
     fun load(file: ModuleEntity): LoadResult
 
-    /** Starts or resumes rendering. False if nothing is loaded or the stream is dead. */
-    fun play(): Boolean
+    /**
+     * Starts or resumes rendering, from [startMs] when positive. False if nothing is
+     * loaded or the stream is dead.
+     */
+    fun play(startMs: Long = 0L): Boolean
 
     fun pause()
     fun seek(posMs: Int)

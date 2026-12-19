@@ -92,12 +92,13 @@ class FakeEngine : Engine {
         return if (loaded) LoadResult.OK else LoadResult.UNPLAYABLE
     }
 
-    override fun play(): Boolean {
+    override fun play(startMs: Long): Boolean {
         if (!loaded) return false
         if (failStart) {
             events.tryEmit(EngineEvent.Disconnected)
             return false
         }
+        if (startMs > 0L) seek(startMs.toInt())
         calls += "play"
         playingFlow.value = true
         return true

@@ -599,8 +599,7 @@ class ModPlayer(
         if (seekMs > 0L) pendingSeekPositionMs = seekMs
         val generation = loadGeneration
         engine.post {
-            val started = engine.play()
-            if (started && seekMs > 0L) engine.seek(seekMs.toInt())
+            val started = engine.play(seekMs)
             mainHandler.post {
                 if (started) recoveries = 0
                 clearPendingSeek(generation, seekMs)

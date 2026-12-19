@@ -194,7 +194,7 @@ class PlayerEngine(
         return if (loadModule(file)) LoadResult.OK else LoadResult.UNPLAYABLE
     }
 
-    override fun play(): Boolean {
+    override fun play(startMs: Long): Boolean {
         if (!initialized) {
             Timber.w("play: nothing loaded")
             return false
@@ -205,6 +205,7 @@ class PlayerEngine(
         }
         if (pollThread?.isAlive == true) {
             paused = false
+            if (startMs > 0L) seek(startMs.toInt())
             Player.setPlaying(true)
             playingFlow.value = true
             return true
@@ -220,8 +221,14 @@ class PlayerEngine(
             events.tryEmit(EngineEvent.Error(message))
             return false
         }
+        // startPlayer renders at once; hold it so nothing from the top of the module is heard.
+        if (startMs > 0L) Player.setPlaying(false)
         for (i in 0 until MAX_CHANNELS) Player.mute(i, 0)
         applyRuntimeSettings(p)
+        if (startMs > 0L) {
+            seek(startMs.toInt())
+            Player.setPlaying(true)
+        }
 
         // A stream that died while idle only shows up here.
         if (Player.playAudio() != 0) {
